@@ -39,6 +39,8 @@ function weekStart(w){return addDays(START,(w-1)*7);}
 /* ---------- state ---------- */
 var LS='prep-tracker-v1';
 var DEFAULT_START=dkey(START),DEFAULT_HOURS=HOURS_DAY;
+// Earlier default start dates. A saved profile that still holds one of these never had a custom start, so it follows the current default.
+var OLD_STARTS=['2026-12-05'];
 var state={checks:{done:{},revise:{},notes:{},links:{}},log:{days:{},total:474,badges:{},pauses:[]},apps:{list:[]},custom:{items:[]},tests:{weeks:{}},profile:{start:DEFAULT_START,hours:DEFAULT_HOURS,name:'',email:''},mail:{email:'',tz:'',morning:false,evening:false,sent:{}}};
 var DOCS=['checks','log','apps','custom','tests','profile','mail'];
 function clone(x){return JSON.parse(JSON.stringify(x));}
@@ -48,13 +50,13 @@ function norm(name,d){
   if(name==='log')return {days:d.days||{},total:Number(d.total)>0?Number(d.total):474,badges:d.badges||{},pauses:Array.isArray(d.pauses)?d.pauses.filter(function(x){return Number.isInteger(x)&&x>=0;}):[]};
   if(name==='apps')return {list:Array.isArray(d.list)?d.list:[]};
   if(name==='tests')return {weeks:d.weeks||{}};
-  if(name==='profile')return {start:/^\d{4}-\d{2}-\d{2}$/.test(d.start||'')?d.start:DEFAULT_START,hours:Number(d.hours)>=1&&Number(d.hours)<=16?Number(d.hours):DEFAULT_HOURS,name:typeof d.name==='string'?d.name.slice(0,80):'',email:typeof d.email==='string'?d.email.slice(0,120):''};
+  if(name==='profile')return {start:/^\d{4}-\d{2}-\d{2}$/.test(d.start||'')&&OLD_STARTS.indexOf(d.start)<0?d.start:DEFAULT_START,hours:Number(d.hours)>=1&&Number(d.hours)<=16?Number(d.hours):DEFAULT_HOURS,name:typeof d.name==='string'?d.name.slice(0,80):'',email:typeof d.email==='string'?d.email.slice(0,120):''};
   if(name==='mail')return {email:typeof d.email==='string'?d.email.slice(0,120):'',tz:typeof d.tz==='string'?d.tz.slice(0,64):'',morning:!!d.morning,evening:!!d.evening,sent:d.sent&&typeof d.sent==='object'?d.sent:{}};
   return {items:Array.isArray(d.items)?d.items:[]};
 }
 function applyProfile(){
   var p=state.profile,m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.start);
-  START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,5);
+  START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,7);
   HOURS_DAY=p.hours||DEFAULT_HOURS;
   DAY_DSA=Math.max(1,Math.round(5*HOURS_DAY/DEFAULT_HOURS));
   DAY_ITEMS=Math.max(1,Math.round(3*HOURS_DAY/DEFAULT_HOURS));
@@ -684,7 +686,7 @@ function viewToday(){
     h('button',{type:'button',class:'btn ghost sm',title:'A rest day has nothing planned. Everything from it onwards moves one day later.',onclick:function(){toggleRest(ui.selDay);}},icon('moon'),isRest(ui.selDay)?'Undo rest day':'Rest day'))));
   var sp=pd(ui.selDay),selRest=isRest(ui.selDay);
   var spq=span(ui.selDay),spk=Math.ceil(spq[0]-1e-9);
-  if(!selRest&&spk>=8&&spk<spq[1]-1e-9&&(spk-1)%7===0){var tw=(spk-1)/7;out.push(h('div',{class:'card',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{style:'flex:1 1 14rem'},'Weekly test day: test yourself on everything from week '+tw+'.'),h('a',{class:'btn soft sm',href:'#weekly-test',text:'Open the week '+tw+' test'})));}
+  if(!selRest&&spk>=6&&spk<spq[1]-1e-9&&(spk+1)%7===0){var tw=(spk+1)/7;out.push(h('div',{class:'card',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{style:'flex:1 1 14rem'},'Weekly test day: test yourself on everything from week '+tw+'.'),h('a',{class:'btn soft sm',href:'#weekly-test',text:'Open the week '+tw+' test'})));}
   var planCard=h('div',{class:'card'}),any=false,late=0;
   if(selRest)TRACKS.forEach(function(t){var list=allItems(t).filter(function(it){return it.w&&state.checks.done[it.id]===sk;});if(!list.length)return;any=true;planCard.appendChild(h('div',{class:'grpname'},h('i',{class:'dot',style:'--col:'+tcol(t.id)}),t.name));list.forEach(function(it){planCard.appendChild(itemRow(it,t,cw,false));});});
   else TRACKS.forEach(function(t){
@@ -884,9 +886,9 @@ function scoreCtl(val,onPick,label){
   return s;
 }
 function viewTests(){
-  var out=[],idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx()),due=Math.max(0,Math.min(WEEKS,Math.floor((tp-1)/7))),w,k;
+  var out=[],idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx()),due=Math.max(0,Math.min(WEEKS,Math.floor((tp+1)/7))),w,k;
   out.push(h('div',{class:'page-head'},h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),'Weekly tests'),
-    h('p',{class:'sub',text:'Every Sunday, test yourself on the week that just ended: closed book, on a timer, scored honestly. You run these yourself until the end of January. From February, each week adds one live mock on a platform.'})),
+    h('p',{class:'sub',text:'Every Sunday, test yourself on the week you just finished: closed book, on a timer, scored honestly. You run these yourself until the end of January. From February, each week adds one live mock on a platform.'})),
     h('div',{class:'tools'},[['Exponent peer practice','https://www.tryexponent.com/practice'],['DSA mocks','https://www.tryexponent.com/practice/data-structures-and-algorithms-mock-interviews'],['System design mocks','https://www.tryexponent.com/practice/system-design-mock-interviews']].map(function(l){return h('a',{class:'btn ghost sm',href:l[1],target:'_blank',rel:'noopener noreferrer'},l[0],icon('ext'));}))));
   var sum=0,cnt_=0,per={};
   for(w=1;w<=WEEKS;w++){var rec=state.tests.weeks['w'+w];if(rec&&rec.done){var sc=testScore(w);sum+=sc.got/sc.max;cnt_++;}
@@ -908,7 +910,7 @@ function viewTests(){
     h('div',null,h('b',{style:'background:var(--bad)',text:'1'}),'Could not start'),h('div',null,h('b',{style:'background:var(--bad)',text:'0'}),'Skipped'))));
   out.push(h('div',{class:'sec'},h('h2',{text:'Tests'}),h('span',{class:'aside',text:'Week '+Math.max(1,due)+' is the one due now'})));
   for(w=1;w<=WEEKS;w++){(function(w){
-    var parts=testParts(w),rec=state.tests.weeks['w'+w]||{scores:{},note:''},sc=testScore(w),day=addDays(START,p2c(w*7+1)),key='test|'+w;
+    var parts=testParts(w),rec=state.tests.weeks['w'+w]||{scores:{},note:''},sc=testScore(w),day=addDays(START,p2c(w*7-1)),key='test|'+w;
     var open=key in ui.open?ui.open[key]:w===Math.max(1,due);
     var statusPill=sc.scored?h('span',{class:'pill '+(rec.done?'good':'primary')},icon(rec.done?'check':'pencil'),sc.got+' of '+sc.max):h('span',{class:'pill'},w<=due?'Not taken yet':'Upcoming');
     var det=h('details',{class:'grp'+(rec.done?' complete':''),open:open,id:'test_'+w},h('summary',null,

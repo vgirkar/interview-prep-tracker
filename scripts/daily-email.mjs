@@ -33,6 +33,7 @@ vm.runInNewContext(planSrc.slice(a, b) + '\nthis.out={TRACKS,LINKS,START,DAYS,SP
 const { TRACKS, LINKS, DAYS, SPLIT } = ctx.out;
 const DEFAULT_HOURS = ctx.out.HOURS_DAY;
 const DEFAULT_START = isoOf(ctx.out.START.getFullYear(), ctx.out.START.getMonth() + 1, ctx.out.START.getDate());
+const OLD_STARTS = ['2026-12-05']; // earlier defaults: a profile still holding one follows the current default, as the site does
 
 /* ---------- dates: calendar days since the start, plan days into the 98-day plan, rest days in between ---------- */
 function isoOf(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
@@ -134,7 +135,7 @@ async function accountMode() {
     const person = {
       name: typeof prof.name === 'string' ? prof.name : '',
       email: m.email,
-      start: /^\d{4}-\d{2}-\d{2}$/.test(prof.start || '') ? prof.start : DEFAULT_START,
+      start: /^\d{4}-\d{2}-\d{2}$/.test(prof.start || '') && !OLD_STARTS.includes(prof.start) ? prof.start : DEFAULT_START,
       hours: Number(prof.hours) || DEFAULT_HOURS,
       pauses: Array.isArray(log.pauses) ? log.pauses.filter(Number.isInteger) : [],
       done: checks.done && typeof checks.done === 'object' ? checks.done : {},
