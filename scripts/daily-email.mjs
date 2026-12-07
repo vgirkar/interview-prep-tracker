@@ -42,6 +42,8 @@ function isoOf(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d)
 function utc(iso) { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); }
 function dayIndex(iso, startIso) { return Math.round((utc(iso) - utc(startIso)) / 864e5); }
 function isoShift(startIso, c) { return new Date(utc(startIso) + c * 864e5).toISOString().slice(0, 10); }
+// Logs and the outbox artifact are public on a public repo, so addresses are shown as v***@example.com there.
+function mask(email) { const [u, d] = String(email || '').split('@'); return (u ? u.slice(0, 1) : '') + '***' + (d ? '@' + d : ''); }
 function label(iso) { return new Date(utc(iso)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }
 function restBefore(c, pauses) { return pauses.filter((p) => p < c).length; }
 // Hours a day set the pace: the plan is written for DEFAULT_HOURS a day, so at half the hours a plan day takes two calendar days.
@@ -167,7 +169,7 @@ async function singleMode() {
 /* ---------- sending ---------- */
 async function send(list) {
   if (!list.length) return [];
-  if (DRY) { list.forEach((x) => console.log(`[dry run] ${x.mode} to ${x.to} (${x.tz}): ${x.subject}`)); return []; }
+  if (DRY) { list.forEach((x) => console.log(`[dry run] ${x.mode} to ${mask(x.to)} (${x.tz}): ${x.subject}`)); return []; }
   const nodemailer = (await import('nodemailer')).default;
   const transport = process.env.MAIL_TRANSPORT === 'json'
     ? nodemailer.createTransport({ jsonTransport: true })
@@ -175,8 +177,8 @@ async function send(list) {
   const from = `"Interview prep" <${process.env.MAIL_USERNAME || 'prep@example.com'}>`;
   const sent = [];
   for (const x of list) {
-    try { await transport.sendMail({ from, to: x.to, subject: x.subject, html: x.html }); sent.push(x); console.log(`Sent the ${x.mode} email to ${x.to}.`); }
-    catch (e) { console.error(`Could not send to ${x.to}: ${e.message}`); }
+    try { await transport.sendMail({ from, to: x.to, subject: x.subject, html: x.html }); sent.push(x); console.log(`Sent the ${x.mode} email to ${mask(x.to)}.`); }
+    catch (e) { console.error(`Could not send to ${mask(x.to)}: ${e.message}`); }
   }
   return sent;
 }
@@ -185,7 +187,7 @@ const account = !!(process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIRESTORE
 const { db, out } = account ? await accountMode() : await singleMode();
 const outbox = path.join(ROOT, 'outbox');
 fs.rmSync(outbox, { recursive: true, force: true });
-if (out.length) { fs.mkdirSync(outbox, { recursive: true }); out.forEach((x, i) => fs.writeFileSync(path.join(outbox, `${i}-${x.mode}.json`), JSON.stringify(x, null, 2))); }
+if (out.length) { fs.mkdirSync(outbox, { recursive: true }); out.forEach((x, i) => fs.writeFileSync(path.join(outbox, `${i}-${x.mode}.json`), JSON.stringify({ ...x, to: mask(x.to) }, null, 2))); }
 console.log(`Built ${out.length} ${out.length === 1 ? 'email' : 'emails'}${out.length ? ', see outbox/' : ''}.`);
 if (PREVIEW) process.exit(0);
 const sent = await send(out);
