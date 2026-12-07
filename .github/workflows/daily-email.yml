@@ -1,11 +1,16 @@
 name: Daily prep email
 
-# Runs every hour. Each signed-in person who turned emails on gets the morning plan between 7 and 10 and the evening
-# reminder between 21 and 23 in their own timezone, once a day each. Without a Firebase service account it falls back
-# to one email for MAIL_TO at 7 and 21 in Asia/Kolkata, from the plan's default dates.
+# Runs twice a day, a few minutes past 7 in the morning and 21 in the evening in Asia/Kolkata (no daylight saving, so
+# the UTC times hold all year). GitHub delays scheduled runs, sometimes by more than an hour, and drops most of an hourly
+# schedule on a busy day (this repo saw two or three runs a day), so the script accepts a run anywhere in the morning
+# window (7 to 10) or the evening window (21 to 23) and one scheduled run per window keeps it to one email of each kind.
+# Without a Firebase service account it sends one email for MAIL_TO, or for MAIL_USERNAME when MAIL_TO is not set, from
+# the plan's default dates. With a service account each signed-in person who turned emails on gets their own, in their
+# own timezone; add a schedule line per extra timezone then, the sent marker in Firestore stops repeats.
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '37 1 * * *'   # 07:07 Asia/Kolkata
+    - cron: '37 15 * * *'  # 21:07 Asia/Kolkata
   workflow_dispatch:
     inputs:
       mode:

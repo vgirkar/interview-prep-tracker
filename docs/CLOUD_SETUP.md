@@ -66,7 +66,8 @@ their own start date, hours a day, rest days and ticks, once a day each.
    - `MAIL_USERNAME` and `MAIL_APP_PASSWORD`: a Gmail address and an app password (Google account > Security >
      2-step verification > App passwords). Gmail allows roughly 500 recipients a day; past that, switch the transport in
      `scripts/daily-email.mjs` to a sending service such as Resend.
-   - `MAIL_TO` is only used when there is no service account (single-inbox mode).
+   - `MAIL_TO` is only used when there is no service account (single-inbox mode), and is optional: without it the
+     email goes to `MAIL_USERNAME`, the Gmail account that sends it.
 3. Run the workflow by hand once with dry run on to see who would get what. The built emails are attached to the run.
 
-Without the service account secret the workflow keeps the old behaviour: one email to `MAIL_TO` from the default dates.
+Without the service account secret the workflow keeps the old behaviour: one email to `MAIL_TO` (or to `MAIL_USERNAME`) from the default dates.

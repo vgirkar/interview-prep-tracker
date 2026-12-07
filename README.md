@@ -12,7 +12,7 @@ Open `index.html`, or deploy the folder to any static host. There is no build st
 - `questions.js`: question banks keyed by item: weekly test prompts, high-level and low-level design prompts, and Outcome School’s AI engineering question bank (Apache 2.0) with answer links.
 - `app.js`: the app: the Today dashboard, track pages, applications board, weekly tests, search and commands, focus timer, backups, and the sync layer with device-to-account merging.
 - `cloud.js` and `firebase-config.js`: optional accounts and sync on Firebase Auth and Firestore. `firestore.rules` gives each user access to their own data only. `npm run emulators` runs it all locally.
-- `scripts/daily-email.mjs`: builds and sends the morning plan and the evening reminder, per signed-in person from Firestore or to one inbox, run hourly by the GitHub Actions workflow in `.github/workflows/daily-email.yml`.
+- `scripts/daily-email.mjs`: builds and sends the morning plan and the evening reminder, per signed-in person from Firestore or to one inbox (`MAIL_TO`, or the sending Gmail account), run twice a day by the GitHub Actions workflow in `.github/workflows/daily-email.yml`.
 
 ## Using it
 

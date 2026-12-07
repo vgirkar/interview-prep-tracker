@@ -5,7 +5,9 @@
 // morning and 21 in the evening in their own timezone. The job runs hourly; a marker in mail/{uid}.sent keeps it to
 // one email of each kind a day.
 //
-// Single-inbox mode (no service account): one email to MAIL_TO from the plan's default dates, at 7 and 21 in PLAN_TZ.
+// Single-inbox mode (no service account): one email to MAIL_TO, or to the sending account when MAIL_TO is not set, from
+// the plan's default dates. A run that lands in the morning window (7 to 10) or the evening window (21 to 23) in PLAN_TZ
+// sends that email; the workflow schedules one run per window, so each kind goes out once a day.
 //
 // Env: MODE=morning|evening forces the kind. FORCE_DATE=YYYY-MM-DD builds for that day. PREVIEW=1 writes outbox/
 // without sending. DRY_RUN=1 lists who would get what without sending. MAIL_TRANSPORT=json prints instead of sending.
@@ -151,9 +153,11 @@ async function accountMode() {
 async function singleMode() {
   const tz = DEFAULT_TZ;
   const { iso, hour } = localNow(tz);
-  const mode = FORCE_MODE || (hour === MORNING[0] ? 'morning' : hour === EVENING[0] ? 'evening' : null);
+  const mode = modeFor(hour, { morning: true, evening: true });
   if (!mode) { console.log(`Single-inbox mode: nothing scheduled at local hour ${hour}.`); return { out: [] }; }
-  const person = { name: '', email: process.env.MAIL_TO || 'preview@example.com', start: DEFAULT_START, hours: DEFAULT_HOURS, pauses: [], done: {}, days: {} };
+  const to = process.env.MAIL_TO || process.env.MAIL_USERNAME;
+  if (!to && !PREVIEW && !DRY) { console.log('Single-inbox mode: set MAIL_TO or MAIL_USERNAME, there is nobody to send to.'); return { out: [] }; }
+  const person = { name: '', email: to || 'preview@example.com', start: DEFAULT_START, hours: DEFAULT_HOURS, pauses: [], done: {}, days: {} };
   let mail = buildFor(person, mode, iso);
   if (!mail && PREVIEW) { mail = buildFor(person, mode, DEFAULT_START); if (mail) mail.subject = '[Test] ' + mail.subject; }
   if (!mail) { console.log('Single-inbox mode: outside the plan dates, or nothing to send today.'); return { out: [] }; }
