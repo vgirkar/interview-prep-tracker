@@ -5,7 +5,7 @@
   --primary:#4F46E5; --primary-ink:#4338CA; --primary-soft:#ECEEFF; --on-primary:#FFFFFF;
   --good:#0F8A5F; --good-soft:#E3F5EC; --warn:#B45309; --warn-fill:#F5A524; --warn-soft:#FFF4DB; --bad:#B42318; --bad-soft:#FEE9E5;
   --heat0:#E8EBF5; --heat1:#C3C9F7; --heat2:#8088EE; --heat3:#4F46E5;
-  --c-dsa:#2a78d6; --c-sd:#eb6834; --c-lld:#1baf7a; --c-beh:#eda100; --c-ai:#e87ba4; --c-apps:#008300; --c-test:#4a3aa7;
+  --c-dsa:#2a78d6; --c-sd:#eb6834; --c-lld:#1baf7a; --c-beh:#eda100; --c-ai:#e87ba4; --c-apps:#008300; --c-test:#4a3aa7;--c-cloud:#e34948;
   --hero-a:#4F46E5; --hero-b:#7C3AED; --hero-c:#C026D3;
   --shadow-1:0 1px 2px rgb(19 27 46/.05),0 1px 3px rgb(19 27 46/.04);
   --shadow-2:0 2px 4px rgb(19 27 46/.04),0 14px 36px -14px rgb(19 27 46/.2);
@@ -24,7 +24,7 @@
     --primary:#8B93FF; --primary-ink:#A5ABFF; --primary-soft:rgba(139,147,255,.14); --on-primary:#0B0F1A;
     --good:#4ADE9A; --good-soft:rgba(74,222,154,.14); --warn:#FBBF24; --warn-fill:#FBBF24; --warn-soft:rgba(251,191,36,.14); --bad:#FF8A80; --bad-soft:rgba(255,138,128,.14);
     --heat0:#1B2340; --heat1:#30407A; --heat2:#5A68CF; --heat3:#8B93FF;
-    --c-dsa:#3987e5; --c-sd:#d95926; --c-lld:#199e70; --c-beh:#c98500; --c-ai:#d55181; --c-apps:#008300; --c-test:#9085e9;
+    --c-dsa:#3987e5; --c-sd:#d95926; --c-lld:#199e70; --c-beh:#c98500; --c-ai:#d55181; --c-apps:#008300; --c-test:#9085e9;--c-cloud:#e66767;
     --hero-a:#3730A3; --hero-b:#5B21B6; --hero-c:#86198F;
     --shadow-1:0 1px 2px rgb(0 0 0/.3); --shadow-2:0 2px 4px rgb(0 0 0/.3),0 16px 40px -16px rgb(0 0 0/.6); --shadow-3:0 30px 80px -20px rgb(0 0 0/.8);
   }
@@ -36,7 +36,7 @@
   --primary:#8B93FF; --primary-ink:#A5ABFF; --primary-soft:rgba(139,147,255,.14); --on-primary:#0B0F1A;
   --good:#4ADE9A; --good-soft:rgba(74,222,154,.14); --warn:#FBBF24; --warn-fill:#FBBF24; --warn-soft:rgba(251,191,36,.14); --bad:#FF8A80; --bad-soft:rgba(255,138,128,.14);
   --heat0:#1B2340; --heat1:#30407A; --heat2:#5A68CF; --heat3:#8B93FF;
-  --c-dsa:#3987e5; --c-sd:#d95926; --c-lld:#199e70; --c-beh:#c98500; --c-ai:#d55181; --c-apps:#008300; --c-test:#9085e9;
+  --c-dsa:#3987e5; --c-sd:#d95926; --c-lld:#199e70; --c-beh:#c98500; --c-ai:#d55181; --c-apps:#008300; --c-test:#9085e9;--c-cloud:#e66767;
   --hero-a:#3730A3; --hero-b:#5B21B6; --hero-c:#86198F;
   --shadow-1:0 1px 2px rgb(0 0 0/.3); --shadow-2:0 2px 4px rgb(0 0 0/.3),0 16px 40px -16px rgb(0 0 0/.6); --shadow-3:0 30px 80px -20px rgb(0 0 0/.8);
 }

@@ -212,6 +212,7 @@ var ICONS={
   calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>',
   code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
   server:'<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
   cube:'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
   chat:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
   briefcase:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
@@ -256,7 +257,7 @@ var ICONS={
   logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
 };
 function icon(n,cls){var s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','ic'+(cls?' '+cls:''));s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[n]||'';return s;}
-var META={today:{icon:'calendar'},dsa:{icon:'code',col:'var(--c-dsa)'},'system-design':{icon:'server',col:'var(--c-sd)'},lld:{icon:'cube',col:'var(--c-lld)'},behavioural:{icon:'chat',col:'var(--c-beh)'},applications:{icon:'briefcase',col:'var(--c-apps)'},ai:{icon:'sparkles',col:'var(--c-ai)'},'weekly-test':{icon:'clipboard',col:'var(--c-test)'}};
+var META={today:{icon:'calendar'},dsa:{icon:'code',col:'var(--c-dsa)'},'system-design':{icon:'server',col:'var(--c-sd)'},lld:{icon:'cube',col:'var(--c-lld)'},behavioural:{icon:'chat',col:'var(--c-beh)'},applications:{icon:'briefcase',col:'var(--c-apps)'},ai:{icon:'sparkles',col:'var(--c-ai)'},cloud:{icon:'cloud',col:'var(--c-cloud)'},'weekly-test':{icon:'clipboard',col:'var(--c-test)'}};
 function tcol(id){return (META[id]&&META[id].col)||'var(--primary)';}
 function allItems(track){
   var out=[];track.groups.forEach(function(g){g.items.forEach(function(it){out.push(it);});});
@@ -864,6 +865,7 @@ function testParts(w){
   add('sd','System design',45,'Answer one design question in full from a blank page, speaking aloud as you would to an interviewer. Give a two-minute answer to each of the others.',items('system-design'));
   add('lld','LLD and machine coding',60,'Pick one build question and write working code from scratch, without opening your earlier solution. Answer the others aloud.',items('lld'));
   add('ai','AI rounds',30,'Answer each question below aloud in about three minutes, then check yourself against your notes. For a coding question, write the code.',items('ai'));
+  add('cloud','Cloud and infrastructure',20,'Answer each question below aloud in about three minutes, naming the service, the limit and the trade-off. For a Docker or Kubernetes question, say the command or the manifest field you would use.',items('cloud'));
   add('beh','Behavioural',15,'Answer each question below aloud in two minutes or less, and record yourself.',items('behavioural'));
   return parts;
 }
