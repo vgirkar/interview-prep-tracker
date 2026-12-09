@@ -57,8 +57,9 @@ signs in a fake Google user. Revert both before committing.
 ## 4. Daily emails for everyone
 
 Signed-in people turn the morning plan and the evening reminder on in Settings. The GitHub Actions workflow in
-`.github/workflows/daily-email.yml` runs every hour and emails each of them at 7 and 21 in their own timezone, from
-their own start date, hours a day, rest days and ticks, once a day each.
+`.github/workflows/daily-email.yml` runs every two hours and emails each of them once in the morning (the first run
+between 6 and 14 in their own timezone) and once in the evening (the first run between 20 and 24), from their own
+start date, hours a day, rest days and ticks.
 
 1. Firebase console > Project settings > Service accounts > Generate new private key. Keep the JSON file private.
 2. GitHub > the repo > Settings > Secrets and variables > Actions, add:
@@ -71,3 +72,23 @@ their own start date, hours a day, rest days and ticks, once a day each.
 3. Run the workflow by hand once with dry run on to see who would get what. The built emails are attached to the run.
 
 Without the service account secret the workflow keeps the old behaviour: one email to `MAIL_TO` (or to `MAIL_USERNAME`) from the default dates.
+
+## 5. Punctual emails
+
+GitHub runs a schedule when it gets round to it. In December 2026 this repo's scheduled runs started ten to thirteen
+hours late, so the schedule above only promises an email somewhere inside each window. A run started by hand, or by
+an API call, begins within seconds. For an email at the same minute every day, let a free cron service call the
+workflow:
+
+1. GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token.
+   Repository access: only this repo. Permissions: Actions, read and write. Nothing else. Copy the token.
+2. On a cron service (cron-job.org works and is free) create two jobs, one at 07:00 and one at 21:00 in your timezone,
+   both as a POST to
+   `https://api.github.com/repos/vgirkar/interview-prep-tracker/actions/workflows/daily-email.yml/dispatches`
+   with the headers `Authorization: Bearer <the token>`, `Accept: application/vnd.github+json` and
+   `Content-Type: application/json`, and the body `{"ref":"main","inputs":{"mode":"morning","dry_run":"false"}}`
+   for the morning job and `"mode":"evening"` for the evening one. GitHub answers 204 and the run starts.
+3. Leave the schedule in the workflow as it is. A run that already sent leaves a `sent-<kind>-<date>` artifact, so a
+   late scheduled run after the punctual one sends nothing.
+
+The same call from a terminal sends right now: `gh workflow run daily-email.yml -f mode=morning -f dry_run=false`.

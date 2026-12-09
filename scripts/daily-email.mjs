@@ -1,13 +1,15 @@
 // Builds and sends the morning plan and the evening reminder.
 //
+// GitHub runs the schedule late, often by hours, so the windows are wide and every run sends whatever is due and not
+// yet sent: the morning plan between 6 and 14, the evening reminder between 20 and 24, local time.
+//
 // Account mode (FIREBASE_SERVICE_ACCOUNT set, or FIRESTORE_EMULATOR_HOST for local runs): every signed-in person who
-// turned emails on in Settings gets their own email, from their own start date, rest days and ticks, at 7 in the
-// morning and 21 in the evening in their own timezone. The job runs hourly; a marker in mail/{uid}.sent keeps it to
-// one email of each kind a day.
+// turned emails on in Settings gets their own email, from their own start date, rest days and ticks, in their own
+// timezone. A marker in mail/{uid}.sent keeps it to one email of each kind a day.
 //
 // Single-inbox mode (no service account): one email to MAIL_TO, or to the sending account when MAIL_TO is not set, from
-// the plan's default dates. A run that lands in the morning window (7 to 10) or the evening window (21 to 23) in PLAN_TZ
-// sends that email; the workflow schedules one run per window, so each kind goes out once a day.
+// the plan's default dates. On GitHub Actions a run that sent leaves an artifact named sent-<kind>-<date>, and later
+// runs in the same window see it and send nothing (GITHUB_TOKEN with actions: read).
 //
 // Env: MODE=morning|evening forces the kind. FORCE_DATE=YYYY-MM-DD builds for that day. PREVIEW=1 writes outbox/
 // without sending. DRY_RUN=1 lists who would get what without sending. MAIL_TRANSPORT=json prints instead of sending.
@@ -18,8 +20,8 @@ import vm from 'node:vm';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const SITE = process.env.SITE_URL || 'https://vgirkar.github.io/interview-prep-tracker/';
 const DEFAULT_TZ = process.env.PLAN_TZ || 'Asia/Kolkata';
-const MORNING = [7, 10];
-const EVENING = [21, 23];
+const MORNING = [6, 14];
+const EVENING = [20, 24];
 const FORCE_MODE = process.env.MODE === 'morning' || process.env.MODE === 'evening' ? process.env.MODE : null;
 const FORCE_DATE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.FORCE_DATE || '') ? process.env.FORCE_DATE : '';
 const PREVIEW = process.env.PREVIEW === '1';
@@ -152,18 +154,30 @@ async function accountMode() {
   console.log(`Account mode: ${snap.size} mail ${snap.size === 1 ? 'record' : 'records'}, ${out.length} to send, ${skipped} already sent today.`);
   return { db, out };
 }
+async function alreadySent(slot) {
+  const repo = process.env.GITHUB_REPOSITORY, token = process.env.GITHUB_TOKEN;
+  if (!repo || !token) return false;
+  const url = `https://api.github.com/repos/${repo}/actions/artifacts?name=${encodeURIComponent('sent-' + slot)}&per_page=10`;
+  const r = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' } });
+  if (!r.ok) { console.log(`Could not list earlier runs (${r.status}), so this one sends.`); return false; }
+  const found = ((await r.json()).artifacts || []).some((a) => !a.expired);
+  console.log(found ? `An earlier run already sent ${slot}.` : `No earlier run sent ${slot}.`);
+  return found;
+}
 async function singleMode() {
   const tz = DEFAULT_TZ;
   const { iso, hour } = localNow(tz);
   const mode = modeFor(hour, { morning: true, evening: true });
   if (!mode) { console.log(`Single-inbox mode: nothing scheduled at local hour ${hour}.`); return { out: [] }; }
+  const slot = `${mode}-${iso}`;
+  if (!PREVIEW && await alreadySent(slot)) return { out: [] };
   const to = process.env.MAIL_TO || process.env.MAIL_USERNAME;
   if (!to && !PREVIEW && !DRY) { console.log('Single-inbox mode: set MAIL_TO or MAIL_USERNAME, there is nobody to send to.'); return { out: [] }; }
   const person = { name: '', email: to || 'preview@example.com', start: DEFAULT_START, hours: DEFAULT_HOURS, pauses: [], done: {}, days: {} };
   let mail = buildFor(person, mode, iso);
   if (!mail && PREVIEW) { mail = buildFor(person, mode, DEFAULT_START); if (mail) mail.subject = '[Test] ' + mail.subject; }
   if (!mail) { console.log('Single-inbox mode: outside the plan dates, or nothing to send today.'); return { out: [] }; }
-  return { out: [{ mode, iso, to: person.email, tz, ...mail }] };
+  return { out: [{ mode, iso, slot, to: person.email, tz, ...mail }] };
 }
 
 /* ---------- sending ---------- */
@@ -191,6 +205,11 @@ if (out.length) { fs.mkdirSync(outbox, { recursive: true }); out.forEach((x, i) 
 console.log(`Built ${out.length} ${out.length === 1 ? 'email' : 'emails'}${out.length ? ', see outbox/' : ''}.`);
 if (PREVIEW) process.exit(0);
 const sent = await send(out);
+const marker = sent.find((x) => x.slot);
+if (marker) {
+  fs.writeFileSync(path.join(outbox, 'sent-marker.txt'), marker.slot + '\n');
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `slot=${marker.slot}\n`);
+}
 if (account && sent.length) {
   for (const x of sent) await db.doc(`mail/${x.uid}`).set({ sent: { [x.mode]: x.iso } }, { merge: true });
   console.log(`Marked ${sent.length} as sent for today.`);

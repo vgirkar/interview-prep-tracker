@@ -1,16 +1,16 @@
 name: Daily prep email
 
-# Runs twice a day, a few minutes past 7 in the morning and 21 in the evening in Asia/Kolkata (no daylight saving, so
-# the UTC times hold all year). GitHub delays scheduled runs, sometimes by more than an hour, and drops most of an hourly
-# schedule on a busy day (this repo saw two or three runs a day), so the script accepts a run anywhere in the morning
-# window (7 to 10) or the evening window (21 to 23) and one scheduled run per window keeps it to one email of each kind.
+# GitHub runs this repo's schedule late, by ten hours and more in December 2026, and drops most of an hourly schedule,
+# so the schedule is only a best effort: a run every two hours, and the script sends the morning plan from the first run
+# between 6 and 14 Asia/Kolkata and the evening reminder from the first run between 20 and 24. A run that sent leaves a
+# sent-<kind>-<date> artifact, so a second run in the same window sends nothing. For a punctual email, trigger this
+# workflow from outside at the right minute (see docs/CLOUD_SETUP.md, Punctual emails); those runs start within seconds.
 # Without a Firebase service account it sends one email for MAIL_TO, or for MAIL_USERNAME when MAIL_TO is not set, from
 # the plan's default dates. With a service account each signed-in person who turned emails on gets their own, in their
-# own timezone; add a schedule line per extra timezone then, the sent marker in Firestore stops repeats.
+# own timezone, and the sent marker in Firestore stops repeats.
 on:
   schedule:
-    - cron: '37 1 * * *'   # 07:07 Asia/Kolkata
-    - cron: '37 15 * * *'  # 21:07 Asia/Kolkata
+    - cron: '37 */2 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -25,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency: daily-email
 
@@ -39,16 +40,25 @@ jobs:
       - name: Install the mail and Firestore clients
         run: npm install --no-save --no-audit --no-fund --no-package-lock firebase-admin@12 nodemailer@6
       - name: Build and send
+        id: send
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
           MAIL_TO: ${{ secrets.MAIL_TO }}
+          GITHUB_TOKEN: ${{ github.token }}
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'auto' && inputs.mode || '' }}
           FORCE_DATE: ${{ inputs.date }}
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.date != '' && '1' || '' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == 'true' && '1' || '' }}
         run: node scripts/daily-email.mjs
+      - name: Remember that this email went out
+        if: steps.send.outputs.slot != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: sent-${{ steps.send.outputs.slot }}
+          path: outbox/sent-marker.txt
+          retention-days: 2
       - name: Keep the built emails for inspection
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
