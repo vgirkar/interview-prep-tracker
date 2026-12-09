@@ -92,3 +92,5 @@ workflow:
    late scheduled run after the punctual one sends nothing.
 
 The same call from a terminal sends right now: `gh workflow run daily-email.yml -f mode=morning -f dry_run=false`.
+Add `-f date=2026-12-19` to send that day's email as a test: the subject says which day, and the real email for the
+day still goes out.

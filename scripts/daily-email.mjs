@@ -11,8 +11,9 @@
 // the plan's default dates. On GitHub Actions a run that sent leaves an artifact named sent-<kind>-<date>, and later
 // runs in the same window see it and send nothing (GITHUB_TOKEN with actions: read).
 //
-// Env: MODE=morning|evening forces the kind. FORCE_DATE=YYYY-MM-DD builds for that day. PREVIEW=1 writes outbox/
-// without sending. DRY_RUN=1 lists who would get what without sending. MAIL_TRANSPORT=json prints instead of sending.
+// Env: MODE=morning|evening forces the kind. FORCE_DATE=YYYY-MM-DD builds for that day as a test: the subject says so
+// and it leaves no sent marker, so the real email for that day still goes out. PREVIEW=1 writes outbox/ without sending.
+// DRY_RUN=1 lists who would get what without sending. MAIL_TRANSPORT=json prints instead of sending.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -26,6 +27,7 @@ const FORCE_MODE = process.env.MODE === 'morning' || process.env.MODE === 'eveni
 const FORCE_DATE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.FORCE_DATE || '') ? process.env.FORCE_DATE : '';
 const PREVIEW = process.env.PREVIEW === '1';
 const DRY = process.env.DRY_RUN === '1';
+const TEST = !!FORCE_DATE;
 
 /* ---------- the plan, read from plan.js so the site stays the single source of truth ---------- */
 const planSrc = fs.readFileSync(path.join(ROOT, 'plan.js'), 'utf8');
@@ -170,14 +172,14 @@ async function singleMode() {
   const mode = modeFor(hour, { morning: true, evening: true });
   if (!mode) { console.log(`Single-inbox mode: nothing scheduled at local hour ${hour}.`); return { out: [] }; }
   const slot = `${mode}-${iso}`;
-  if (!PREVIEW && await alreadySent(slot)) return { out: [] };
+  if (!PREVIEW && !TEST && await alreadySent(slot)) return { out: [] };
   const to = process.env.MAIL_TO || process.env.MAIL_USERNAME;
   if (!to && !PREVIEW && !DRY) { console.log('Single-inbox mode: set MAIL_TO or MAIL_USERNAME, there is nobody to send to.'); return { out: [] }; }
   const person = { name: '', email: to || 'preview@example.com', start: DEFAULT_START, hours: DEFAULT_HOURS, pauses: [], done: {}, days: {} };
   let mail = buildFor(person, mode, iso);
   if (!mail && PREVIEW) { mail = buildFor(person, mode, DEFAULT_START); if (mail) mail.subject = '[Test] ' + mail.subject; }
   if (!mail) { console.log('Single-inbox mode: outside the plan dates, or nothing to send today.'); return { out: [] }; }
-  return { out: [{ mode, iso, slot, to: person.email, tz, ...mail }] };
+  return { out: [{ mode, iso, slot: TEST ? '' : slot, to: person.email, tz, ...mail }] };
 }
 
 /* ---------- sending ---------- */
@@ -199,6 +201,7 @@ async function send(list) {
 
 const account = !!(process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIRESTORE_EMULATOR_HOST);
 const { db, out } = account ? await accountMode() : await singleMode();
+if (TEST) out.forEach((x) => { x.subject = `[Test for ${label(x.iso)}] ${x.subject}`; });
 const outbox = path.join(ROOT, 'outbox');
 fs.rmSync(outbox, { recursive: true, force: true });
 if (out.length) { fs.mkdirSync(outbox, { recursive: true }); out.forEach((x, i) => fs.writeFileSync(path.join(outbox, `${i}-${x.mode}.json`), JSON.stringify({ ...x, to: mask(x.to) }, null, 2))); }
@@ -210,7 +213,7 @@ if (marker) {
   fs.writeFileSync(path.join(outbox, 'sent-marker.txt'), marker.slot + '\n');
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `slot=${marker.slot}\n`);
 }
-if (account && sent.length) {
+if (account && sent.length && !TEST) {
   for (const x of sent) await db.doc(`mail/${x.uid}`).set({ sent: { [x.mode]: x.iso } }, { merge: true });
   console.log(`Marked ${sent.length} as sent for today.`);
 }

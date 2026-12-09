@@ -17,10 +17,10 @@ on:
         description: 'auto, morning or evening'
         default: 'auto'
       date:
-        description: 'Preview a date as YYYY-MM-DD (writes outbox, sends nothing)'
+        description: 'Build for this date, YYYY-MM-DD. With dry run off it is sent as a test and leaves no sent marker.'
         default: ''
       dry_run:
-        description: 'true lists who would get what without sending'
+        description: 'true builds and lists who would get what without sending'
         default: 'true'
 
 permissions:
@@ -49,7 +49,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'auto' && inputs.mode || '' }}
           FORCE_DATE: ${{ inputs.date }}
-          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.date != '' && '1' || '' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == 'true' && '1' || '' }}
         run: node scripts/daily-email.mjs
       - name: Remember that this email went out
