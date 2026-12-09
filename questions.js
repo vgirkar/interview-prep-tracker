@@ -302,3 +302,7 @@ k41:["Walk me through a serverless pipeline you ran on AWS.", "Which AWS service
 k42:["Describe your Google Cloud work.", "Why a single pod with four containers?", "How do you debug a production problem on Kubernetes?"],
 k43:["How do you do alerting and monitoring on AWS?", "How do you handle IAM and secrets?", "How do you keep cloud costs down?", "How do you keep EU data residency?", "What about Cloudflare?"]
 });
+Object.assign(QBANK,{
+k37:["On-demand, reserved and committed-use pricing on AWS and GCP: what do they trade, and when do you commit?", "Name three things on a small team’s bill that are usually waste, and how you catch each one."],
+k44:["Tell the memory-leak-to-hang story in two minutes, with the fix and what you would do differently.", "Tell the six-day Kubernetes key outage in two minutes, ending with the regression test."]
+});

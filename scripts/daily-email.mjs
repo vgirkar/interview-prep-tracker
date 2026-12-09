@@ -41,7 +41,7 @@ const DEFAULT_HOURS = ctx.out.HOURS_DAY;
 const DEFAULT_START = isoOf(ctx.out.START.getFullYear(), ctx.out.START.getMonth() + 1, ctx.out.START.getDate());
 const OLD_STARTS = ['2026-12-05', '2026-12-07']; // earlier defaults: a profile still holding one follows the current default, as the site does
 
-/* ---------- dates: calendar days since the start, plan days into the 98-day plan, rest days in between ---------- */
+/* ---------- dates: calendar days since the start, plan days into the plan, rest days in between ---------- */
 function isoOf(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
 function utc(iso) { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); }
 function dayIndex(iso, startIso) { return Math.round((utc(iso) - utc(startIso)) / 864e5); }

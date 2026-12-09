@@ -12,7 +12,8 @@ function fmtShort(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'s
 function now(){return new Date();}
 function curIdx(){return Math.max(0,Math.min(totalDays()-1,dayIndex(now())));}
 function curWeek(){return Math.floor(pd(curIdx())/7)+1;}
-/* The calendar. A plan day is an index into the 98-day plan, written for six hours a day. A calendar day is days since
+function weeksText(n){var w=Math.floor(n/7),d=n%7;return w+(w===1?' week':' weeks')+(d?' and '+d+(d===1?' day':' days'):'');}
+/* The calendar. A plan day is an index into the DAYS-day plan, written for six hours a day. A calendar day is days since
    START. Hours a day set the pace: at three hours a plan day takes two calendar days, at twelve two plan days fit in one.
    A rest day is a calendar day with nothing planned; everything after it moves one calendar day later. */
 function pauses(){return state.log.pauses||[];}
@@ -58,7 +59,7 @@ function applyProfile(){
   var p=state.profile,m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.start);
   START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,14);
   HOURS_DAY=p.hours||DEFAULT_HOURS;
-  DAY_DSA=Math.max(1,Math.round(5*HOURS_DAY/DEFAULT_HOURS));
+  DAY_DSA=Math.max(1,Math.round(4*HOURS_DAY/DEFAULT_HOURS));
   DAY_ITEMS=Math.max(1,Math.round(3*HOURS_DAY/DEFAULT_HOURS));
 }
 function hasContent(name){
@@ -326,7 +327,7 @@ function updateThemeBtns(){var t=getTheme();document.querySelectorAll('[data-the
 
 /* ---------- rewards and motion ---------- */
 var REDUCED=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-var DAY_DSA=5,DAY_ITEMS=3,XP_PER=750,ringPrev={},barPrev={},numPrev={};
+var DAY_DSA=4,DAY_ITEMS=3,XP_PER=750,ringPrev={},barPrev={},numPrev={};
 var LEVELS=['Warming up','Finding rhythm','Consistent','Sharp','Dangerous','Interview ready','Closing offers','Unstoppable'];
 var toastBox=document.getElementById('toasts');
 function toast(text,ic){
@@ -483,7 +484,7 @@ function renderNav(r){
   dayprogEl.textContent='';
   dayprogEl.appendChild(h('b',{text:idx<0?'Starts '+fmtShort(START):idx>=T?'Plan complete':rest?'Rest day':'Day '+(tp+1)+' of '+DAYS}));
   dayprogEl.appendChild(h('div',{class:'mini',style:'max-width:none'},h('i',{style:'width:'+((idx<0?0:tp+(rest?0:1))/DAYS*100)+'%'})));
-  dayprogEl.appendChild(h('div',{style:'margin-top:.4rem',text:idx<0?Math.ceil(T/7)+' weeks, to '+endS:idx>=T?'Ended '+endS:(T-1-ci)+' days to go, week '+curWeek()+' of '+WEEKS}));
+  dayprogEl.appendChild(h('div',{style:'margin-top:.4rem',text:idx<0?weeksText(T)+', to '+endS:idx>=T?'Ended '+endS:(T-1-ci)+' days to go, week '+curWeek()+' of '+WEEKS}));
   document.querySelectorAll('.brand small').forEach(function(el){el.textContent=fmtShort(START)+' to '+endS;});
   document.querySelectorAll('[data-account]').forEach(function(el){
     el.textContent='';
@@ -600,7 +601,7 @@ function viewToday(){
   if(ui.selDay==null)ui.selDay=ci;
   var left=T-1-ci;
   var headline=idx<0?'Starts '+fmtShort(START):idx>=T?'Plan complete':restToday?'Rest day':'Week '+cw+' of '+WEEKS;
-  var sub=idx<0?'Your plan runs for '+Math.ceil(T/7)+' weeks at '+HOURS_DAY+' hours a day, from '+START.toLocaleDateString('en-GB',{day:'numeric',month:'long'})+' to '+endS+'. Everything you tick before then still counts.':idx>=T?'The plan ended on '+endS+'. Everything you logged is still here.':fmt(now())+'. '+left+(left===1?' day':' days')+' to go'+(nRest?', ending '+endS+' after '+nRest+(nRest===1?' rest day':' rest days'):'')+'.';
+  var sub=idx<0?'Your plan runs for '+weeksText(T)+' at '+HOURS_DAY+' hours a day, from '+START.toLocaleDateString('en-GB',{day:'numeric',month:'long'})+' to '+endS+'. Everything you tick before then still counts.':idx>=T?'The plan ended on '+endS+'. Everything you logged is still here.':fmt(now())+'. '+left+(left===1?' day':' days')+' to go'+(nRest?', ending '+endS+' after '+nRest+(nRest===1?' rest day':' rest days'):'')+'.';
   var openToday=0,openP=0;if(!restToday)TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&onDay(it,ci)&&!state.checks.done[it.id]){if(it.p)openP++;else openToday++;}});});
   var bento=h('div',{class:'bento'});
   function withIndex(el,i){el.style.setProperty('--i',i);bento.appendChild(el);}
@@ -627,7 +628,7 @@ function viewToday(){
   var COLS=Math.ceil(T/7);months.style.gridTemplateColumns='repeat('+COLS+',minmax(0,1fr))';
   for(var c=0;c<COLS;c++){var md=addDays(START,c*7);if(md.getMonth()!==lastM){lastM=md.getMonth();months.appendChild(h('span',{style:'grid-column:'+(c+1),text:md.toLocaleDateString('en-GB',{month:'short'})}));}}
   var days=h('div',{class:'days','aria-hidden':'true'});for(var r=0;r<7;r++)days.appendChild(h('span',{text:addDays(START,r).toLocaleDateString('en-GB',{weekday:'short'}).slice(0,3)}));
-  var grid=h('div',{class:'grid',role:'group','aria-label':'Fourteen-week calendar, one square per day'});
+  var grid=h('div',{class:'grid',role:'group','aria-label':'The whole plan, one square per day'});
   for(var i=0;i<T;i++){(function(i){
     var d=addDays(START,i),k=dkey(d),a=act[k]||0,l=a===0?0:a<3?1:a<6?2:3,dl=state.log.days[k]||{},tk=tickedOn(k),rs=isRest(i);
     if(a)active++;
@@ -638,7 +639,7 @@ function viewToday(){
   })(i);}
   heat.appendChild(h('div'));heat.appendChild(months);heat.appendChild(days);heat.appendChild(grid);
   withIndex(h('section',{class:'card b-3'},
-    h('div',{class:'card-h'},h('h2',{text:Math.ceil(T/7)+' weeks at a glance'}),h('span',{class:'aside',text:'Tap a day to see its plan'})),heat,
+    h('div',{class:'card-h'},h('h2',{text:weeksText(T)+' at a glance'}),h('span',{class:'aside',text:'Tap a day to see its plan'})),heat,
     h('div',{class:'heat-foot'},h('span',null,cnt('active',active),active===1?' active day so far':' active days so far',nRest?', '+nRest+(nRest===1?' rest day':' rest days'):''),h('span',{class:'legend'},'Less',h('i'),h('i',{'data-l':'1'}),h('i',{'data-l':'2'}),h('i',{'data-l':'3'}),'More',h('i',{class:'rest'}),'Rest'))),2);
 
   var sd=addDays(START,ui.selDay),sk=dkey(sd),day=state.log.days[sk]||{},ticked=tickedOn(sk);
@@ -687,7 +688,7 @@ function viewToday(){
     h('button',{type:'button',class:'btn ghost sm',title:'A rest day has nothing planned. Everything from it onwards moves one day later.',onclick:function(){toggleRest(ui.selDay);}},icon('moon'),isRest(ui.selDay)?'Undo rest day':'Rest day'))));
   var sp=pd(ui.selDay),selRest=isRest(ui.selDay);
   var spq=span(ui.selDay),spk=Math.ceil(spq[0]-1e-9);
-  if(!selRest&&spk>=6&&spk<spq[1]-1e-9&&(spk+1)%7===0){var tw=(spk+1)/7;out.push(h('div',{class:'card',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{style:'flex:1 1 14rem'},'Weekly test day: test yourself on everything from week '+tw+'.'),h('a',{class:'btn soft sm',href:'#weekly-test',text:'Open the week '+tw+' test'})));}
+  if(!selRest&&spk>=6&&spk<spq[1]-1e-9&&((spk+1)%7===0||spk===DAYS-1)){var tw=spk===DAYS-1?WEEKS:(spk+1)/7;out.push(h('div',{class:'card',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{style:'flex:1 1 14rem'},'Weekly test day: test yourself on everything from week '+tw+'.'),h('a',{class:'btn soft sm',href:'#weekly-test',text:'Open the week '+tw+' test'})));}
   var planCard=h('div',{class:'card'}),any=false,late=0;
   if(selRest)TRACKS.forEach(function(t){var list=allItems(t).filter(function(it){return it.w&&state.checks.done[it.id]===sk;});if(!list.length)return;any=true;planCard.appendChild(h('div',{class:'grpname'},h('i',{class:'dot',style:'--col:'+tcol(t.id)}),t.name));list.forEach(function(it){planCard.appendChild(itemRow(it,t,cw,false));});});
   else TRACKS.forEach(function(t){
@@ -856,9 +857,13 @@ function testParts(w){
   var skip={'Mock interviews':1,'Practice':1,'Revision':1,'Company question bank':1},parts=[];
   function qtext(x){return Array.isArray(x)?x[0]:x;}
   function pick(list){if(list.length<=2)return list;var st=((w-1)*2)%list.length;return [list[st],list[(st+1)%list.length]];}
-  function items(tid){var out=[];
-    if(tid==='dsa'){SECTIONS.forEach(function(sc){if(sc.w===w)(QBANK[sc.id]||[sc.t]).forEach(function(q){out.push(qtext(q));});});return out;}
-    TRACKS.forEach(function(t){if(t.id===tid)t.groups.forEach(function(g){if(!skip[g.name])g.items.forEach(function(it){if(it.w===w&&!it.p)pick(QBANK[it.id]||[it.full||it.t]).forEach(function(q){out.push(qtext(q));});});});});return out;}
+  function gather(tid,ok){var out=[];
+    if(tid==='dsa'){SECTIONS.forEach(function(sc){if(ok(sc))(QBANK[sc.id]||[sc.t]).forEach(function(q){out.push(qtext(q));});});return out;}
+    TRACKS.forEach(function(t){if(t.id===tid)t.groups.forEach(function(g){if(!skip[g.name])g.items.forEach(function(it){if(ok(it)&&!it.p)pick(QBANK[it.id]||[it.full||it.t]).forEach(function(q){out.push(qtext(q));});});});});return out;}
+  // A revision week has no new items of its own, so its test draws six questions from everything before it, rotating by week.
+  function items(tid){var out=gather(tid,function(x){return x.w===w;});
+    if(!out.length&&w>1){var all=gather(tid,function(x){return x.w<w;});if(all.length){var st=((w-1)*6)%all.length;for(var i=0;i<Math.min(6,all.length);i++)out.push(all[(st+i)%all.length]);}}
+    return out;}
   function add(k,name,mins,task,list){if(list.length||k==='live')parts.push({k:k,name:name,mins:mins,task:task,list:list});}
   if(w>=LIVE_FROM)add('live','Live mock interview',60,'Book and sit one live mock this week, rotating between DSA, system design and AI rounds. Score how it went and note the feedback you got.',[]);
   add('dsa','DSA, timed',90,'Pick three problems below that you have not solved recently and give each one 30 minutes. No hints and no editorial until the timer ends.',items('dsa'));
@@ -888,7 +893,7 @@ function scoreCtl(val,onPick,label){
   return s;
 }
 function viewTests(){
-  var out=[],idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx()),due=Math.max(0,Math.min(WEEKS,Math.floor((tp+1)/7))),w,k;
+  var out=[],idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx()),due=Math.max(0,Math.min(WEEKS,tp>=DAYS-1?WEEKS:Math.floor((tp+1)/7))),w,k;
   out.push(h('div',{class:'page-head'},h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),'Weekly tests'),
     h('p',{class:'sub',text:'Every Sunday, test yourself on the week you just finished: closed book, on a timer, scored honestly. You run these yourself until the end of January. From February, each week adds one live mock on a platform.'})),
     h('div',{class:'tools'},[['Exponent peer practice','https://www.tryexponent.com/practice'],['DSA mocks','https://www.tryexponent.com/practice/data-structures-and-algorithms-mock-interviews'],['System design mocks','https://www.tryexponent.com/practice/system-design-mock-interviews']].map(function(l){return h('a',{class:'btn ghost sm',href:l[1],target:'_blank',rel:'noopener noreferrer'},l[0],icon('ext'));}))));
@@ -912,7 +917,7 @@ function viewTests(){
     h('div',null,h('b',{style:'background:var(--bad)',text:'1'}),'Could not start'),h('div',null,h('b',{style:'background:var(--bad)',text:'0'}),'Skipped'))));
   out.push(h('div',{class:'sec'},h('h2',{text:'Tests'}),h('span',{class:'aside',text:'Week '+Math.max(1,due)+' is the one due now'})));
   for(w=1;w<=WEEKS;w++){(function(w){
-    var parts=testParts(w),rec=state.tests.weeks['w'+w]||{scores:{},note:''},sc=testScore(w),day=addDays(START,p2c(w*7-1)),key='test|'+w;
+    var parts=testParts(w),rec=state.tests.weeks['w'+w]||{scores:{},note:''},sc=testScore(w),day=addDays(START,p2c(Math.min(w*7-1,DAYS-1))),key='test|'+w;
     var open=key in ui.open?ui.open[key]:w===Math.max(1,due);
     var statusPill=sc.scored?h('span',{class:'pill '+(rec.done?'good':'primary')},icon(rec.done?'check':'pencil'),sc.got+' of '+sc.max):h('span',{class:'pill'},w<=due?'Not taken yet':'Upcoming');
     var det=h('details',{class:'grp'+(rec.done?' complete':''),open:open,id:'test_'+w},h('summary',null,
@@ -1037,7 +1042,7 @@ function openSettings(){
       account?h('button',{type:'button',class:'btn ghost sm',onclick:function(){closeOverlay();signOutCloud();}},icon('logout'),'Sign out'):h('button',{type:'button',class:'btn sm',onclick:function(){closeOverlay();openSignIn();}},icon('user'),'Sign in')):null,
     h('div',{class:'row'},h('div',null,h('b',{text:'Plan start date'}),h('span',{text:'The plan counts from this day. Changing it moves every date.'})),
       h('input',{class:'input',type:'date','aria-label':'Plan start date',style:'width:auto',value:state.profile.start,onchange:function(e){var v=e.target.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return;state.profile.start=v;applyProfile();ui.selDay=null;save('profile');render();toast('The plan now starts '+fmtShort(START),'calendar');openSettings();}})),
-    h('div',{class:'row'},h('div',null,h('b',{text:'Hours a day'}),h('span',{text:'The plan is written for '+DEFAULT_HOURS+' hours a day. Fewer hours stretch it over more days, more hours shorten it. At '+HOURS_DAY+' hours it takes '+Math.ceil(totalDays()/7)+' weeks and ends '+fmtShort(addDays(START,totalDays()-1))+', with '+DAY_DSA+' problems a day as the goal.'})),
+    h('div',{class:'row'},h('div',null,h('b',{text:'Hours a day'}),h('span',{text:'The plan is written for '+DEFAULT_HOURS+' hours a day. Fewer hours stretch it over more days, more hours shorten it. At '+HOURS_DAY+' hours it takes '+weeksText(totalDays())+' and ends '+fmtShort(addDays(START,totalDays()-1))+', with '+DAY_DSA+' problems a day as the goal.'})),
       h('input',{class:'input',type:'number','aria-label':'Hours a day',min:'1',max:'16',step:'0.5',style:'width:6rem',value:String(state.profile.hours),onchange:function(e){var v=Number(e.target.value);if(!(v>=1&&v<=16))return;state.profile.hours=v;applyProfile();ui.selDay=null;save('profile');render();toast('At '+v+' hours a day the plan ends '+fmtShort(addDays(START,totalDays()-1)),'calendar');openSettings();}})),
     cloudState==='in'?h('div',{class:'row'},h('div',null,h('b',{text:'Daily emails'}),h('span',{text:'A morning plan at 7 and an evening reminder at 21, in your timezone ('+mailTz()+'), to '+(account.email||'your account email')+'.'})),
       h('div',{style:'display:grid;gap:.4rem'},mailToggle('morning','Morning plan'),mailToggle('evening','Evening reminder'))):cloudState==='out'?h('div',{class:'row'},h('div',null,h('b',{text:'Daily emails'}),h('span',{text:'Sign in to get a morning plan and an evening reminder by email.'}))):null,

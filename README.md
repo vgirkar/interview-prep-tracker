@@ -1,6 +1,6 @@
 # Interview prep tracker
 
-A single-page tracker for a 14-week interview prep plan (14 December to 21 March): DSA, system design, LLD and machine coding, behavioural, applications, AI rounds, and cloud and infrastructure (Docker, Kubernetes, AWS and GCP).
+A single-page tracker for a four-month interview prep plan (14 December to 21 April, 18 weeks and three days): DSA, system design, LLD and machine coding, behavioural, applications, AI rounds, and cloud and infrastructure (Docker, Kubernetes, AWS and GCP).
 
 Open `index.html`, or deploy the folder to any static host. There is no build step and nothing to install. Progress is saved in the browser on each device, and can be exported and restored as a JSON backup from Settings. With a Firebase project configured (see `docs/CLOUD_SETUP.md`), people sign in with Google or an email link and their progress syncs across devices, live.
 
@@ -16,7 +16,7 @@ Open `index.html`, or deploy the folder to any static host. There is no build st
 
 ## Using it
 
-- Today: the week and day you are on, a fourteen-week activity calendar, daily rings for problems, hours and items, progress against pace, the plan for any day, badges and levels.
+- Today: the week and day you are on, an activity calendar for the whole plan, daily rings for problems, hours and items, progress against pace, the plan for any day, badges and levels.
 - DSA: every sheet problem under its step and section, with difficulty, a solve link and a video. Ticking a problem counts toward the day’s DSA ring; the stepper on Today is for practice outside the sheet.
 - Tracks: every item with its date, learning links, notes, saved links, a revise flag and, where there is one, a question list to expand. Filter by today, this week, not done or to revise, or search.
 - Applications: a board you can drag cards across, or a list. Status, next step and weekly target.
