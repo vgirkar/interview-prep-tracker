@@ -1,6 +1,6 @@
 # Interview prep tracker
 
-A single-page tracker for a 14-week interview prep plan (7 December to 14 March): DSA, system design, LLD and machine coding, behavioural, applications and AI rounds.
+A single-page tracker for a 14-week interview prep plan (14 December to 21 March): DSA, system design, LLD and machine coding, behavioural, applications and AI rounds.
 
 Open `index.html`, or deploy the folder to any static host. There is no build step and nothing to install. Progress is saved in the browser on each device, and can be exported and restored as a JSON backup from Settings. With a Firebase project configured (see `docs/CLOUD_SETUP.md`), people sign in with Google or an email link and their progress syncs across devices, live.
 

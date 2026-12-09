@@ -3,7 +3,7 @@
 // between the two markers below to build the morning and evening emails.
 
 /* ---------- plan ---------- */
-var START=new Date(2026,11,7), DAYS=98, WEEKS=14, DSA_DAYS=95, MS=86400000;
+var START=new Date(2026,11,14), DAYS=98, WEEKS=14, DSA_DAYS=95, MS=86400000;
 var WMAP=[0,1,2,3,4,5,6,6,7,8,9,10,11,12,13,14,14];
 function I(id,t,w){return {id:id,t:t,w:WMAP[w]};}
 function G(name,items){return {name:name,items:items};}

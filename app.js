@@ -40,7 +40,7 @@ function weekStart(w){return addDays(START,(w-1)*7);}
 var LS='prep-tracker-v1';
 var DEFAULT_START=dkey(START),DEFAULT_HOURS=HOURS_DAY;
 // Earlier default start dates. A saved profile that still holds one of these never had a custom start, so it follows the current default.
-var OLD_STARTS=['2026-12-05'];
+var OLD_STARTS=['2026-12-05','2026-12-07'];
 var state={checks:{done:{},revise:{},notes:{},links:{}},log:{days:{},total:474,badges:{},pauses:[]},apps:{list:[]},custom:{items:[]},tests:{weeks:{}},profile:{start:DEFAULT_START,hours:DEFAULT_HOURS,name:'',email:''},mail:{email:'',tz:'',morning:false,evening:false,sent:{}}};
 var DOCS=['checks','log','apps','custom','tests','profile','mail'];
 function clone(x){return JSON.parse(JSON.stringify(x));}
@@ -56,7 +56,7 @@ function norm(name,d){
 }
 function applyProfile(){
   var p=state.profile,m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.start);
-  START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,7);
+  START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,14);
   HOURS_DAY=p.hours||DEFAULT_HOURS;
   DAY_DSA=Math.max(1,Math.round(5*HOURS_DAY/DEFAULT_HOURS));
   DAY_ITEMS=Math.max(1,Math.round(3*HOURS_DAY/DEFAULT_HOURS));

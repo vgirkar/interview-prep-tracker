@@ -35,7 +35,7 @@ vm.runInNewContext(planSrc.slice(a, b) + '\nthis.out={TRACKS,LINKS,START,DAYS,SP
 const { TRACKS, LINKS, DAYS, SPLIT } = ctx.out;
 const DEFAULT_HOURS = ctx.out.HOURS_DAY;
 const DEFAULT_START = isoOf(ctx.out.START.getFullYear(), ctx.out.START.getMonth() + 1, ctx.out.START.getDate());
-const OLD_STARTS = ['2026-12-05']; // earlier defaults: a profile still holding one follows the current default, as the site does
+const OLD_STARTS = ['2026-12-05', '2026-12-07']; // earlier defaults: a profile still holding one follows the current default, as the site does
 
 /* ---------- dates: calendar days since the start, plan days into the 98-day plan, rest days in between ---------- */
 function isoOf(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
