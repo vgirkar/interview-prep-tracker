@@ -527,3 +527,5 @@ details.grp>.body>.appcard:first-child{margin-top:.25rem}
 .ftimer.watch .ring .pr{stroke:var(--good);animation:pulse 2s ease infinite}
 button[data-arm]{outline:2px solid var(--bad);outline-offset:2px}
 .foot .link{margin-left:.75rem}
+.paper li{display:flex;flex-wrap:wrap;gap:.3rem .5rem;align-items:center}
+.paper li>span:first-child{flex:1 1 16rem;min-width:0}

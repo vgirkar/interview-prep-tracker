@@ -168,7 +168,7 @@ function mergeDoc(name,r,l){
   if(name==='tests'){
     o={weeks:{}};
     for(k in r.weeks)o.weeks[k]=clone(r.weeks[k]);
-    for(k in l.weeks){var ra=o.weeks[k]||{scores:{},note:''},lb=l.weeks[k];o.weeks[k]={scores:Object.assign({},ra.scores,lb.scores),note:lb.note||ra.note||''};if(ra.done||lb.done)o.weeks[k].done=ra.done||lb.done;}
+    for(k in l.weeks){var ra=o.weeks[k]||{scores:{},note:''},lb=l.weeks[k];o.weeks[k]={scores:Object.assign({},ra.scores,lb.scores),note:lb.note||ra.note||'',q:Object.assign({},ra.q||{},lb.q||{})};if(ra.done||lb.done)o.weeks[k].done=ra.done||lb.done;if(lb.seed!=null||ra.seed!=null)o.weeks[k].seed=lb.seed!=null?lb.seed:ra.seed;if(lb.paper||ra.paper)o.weeks[k].paper=lb.paper||ra.paper;}
     return o;
   }
   if(name==='profile'){
@@ -540,7 +540,7 @@ function renderTimer(){
 
 /* ---------- views ---------- */
 var view=document.getElementById('view'),tabsEl=document.getElementById('tabs'),navEl=document.getElementById('nav'),dayprogEl=document.getElementById('dayprog');
-var ui={qOpen:{},pop:null,acted:false,lastRoute:null,lastLevel:0,calShown:false,filter:{},q:{},open:{},selDay:null,showLate:false,noteOpen:{},linkOpen:{},linkErr:null,confirm:null,appErr:'',appView:null,timer:null,watch:null,overlay:null,pal:null,hl:null,refocus:null,scrolled:false,drill:null,drillScope:'all',resetScope:'all',install:null,installed:false};
+var ui={qOpen:{},pop:null,acted:false,lastRoute:null,lastLevel:0,calShown:false,filter:{},q:{},open:{},selDay:null,showLate:false,noteOpen:{},linkOpen:{},linkErr:null,confirm:null,appErr:'',appView:null,timer:null,watch:null,exam:null,overlay:null,pal:null,hl:null,refocus:null,scrolled:false,drill:null,drillScope:'all',resetScope:'all',install:null,installed:false};
 function route(){var r=location.hash.replace('#','').split('?')[0];return TABS.some(function(t){return t[0]===r;})?r:'today';}
 function navCount(id){
   var t=TRACKS.filter(function(x){return x.id===id;})[0];
@@ -1136,50 +1136,154 @@ function viewApps(){
 }
 
 /* ---------- weekly tests ---------- */
-var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',beh:'Behavioural'};
+var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud',beh:'Behavioural'};
+/* A weekly test is a random paper drawn from the week just finished: how many questions each part takes and the minutes
+   each one gets. The paper is fixed once the week is due (its ids are kept with the record) so it reads the same on every
+   open and every device; New paper draws another one. A revision week draws from every week before it, weighted towards
+   whatever is shaky, slow or marked to revise. */
+var PAPER={dsa:[3,30],sd:[1,45],lld:[1,60],ai:[3,3],cloud:[2,3],beh:[2,2]},PART_TASK={
+  live:'Book and sit one live mock this week, rotating between DSA, system design and AI rounds. Score how it went here and note the feedback you got.',
+  dsa:'Thirty minutes a problem, no hints and no editorial until the clock runs out. Easy first, then medium, then hard.',
+  sd:'Design it in full from a blank page, speaking aloud as you would to an interviewer: requirements, estimates, the high-level design, then the deep dives.',
+  lld:'Write working code from scratch, without opening your earlier solution. Classes first, then the core flow, then the edge cases.',
+  ai:'Answer aloud in about three minutes, then check yourself against your notes. For a coding question, write the code.',
+  cloud:'Answer aloud in about three minutes, naming the service, the limit and the trade-off. For Docker or Kubernetes, say the command or the manifest field you would use.',
+  beh:'Answer aloud in two minutes or less, in STAR form, and record yourself.'};
+var PART_LABEL={live:'Live mock interview',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud and infrastructure',beh:'Behavioural'};
+function rng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
+function testRec(w){return state.tests.weeks['w'+w]||{scores:{},note:''};}
+function testDue(){var idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx());return Math.max(0,Math.min(WEEKS,tp>=DAYS-1?WEEKS:Math.floor((tp+1)/7)));}
+function qEntry(it,i){var bank=QBANK[it.id]&&QBANK[it.id].length?QBANK[it.id]:[it.full||it.t],x=bank[i];if(x==null)return null;return {id:it.id+'#'+i,text:Array.isArray(x)?x[0]:x,link:Array.isArray(x)&&x[1]?x[1]:'',it:it};}
+function pEntry(x){return {id:x.id,text:x.t,diff:x.diff,solve:x.u||'',it:x};}
+function generatePaper(w,seed){
+  var rnd=rng((seed%1000003)*7919+w*104729+17),skip={'Mock interviews':1,'Practice':1,'Revision':1,'Company question bank':1},paper={};
+  function wt(it){return 1+(state.checks.shaky[it.id]||0)*2+(revOf(it.id)?2:0)+(state.checks.time[it.id]&&state.checks.time[it.id]>target(it)?2:0);}
+  function take(pool,n,weight){var out=[],list=pool.slice();while(out.length<n&&list.length){var sum=0,i=0;list.forEach(function(e){sum+=weight(e);});var r=rnd()*sum;for(;i<list.length-1;i++){r-=weight(list[i]);if(r<=0)break;}out.push(list[i]);list.splice(i,1);}return out;}
+  function qs(tid,ok){var out=[];TRACKS.forEach(function(t){if(t.id!==tid)return;t.groups.forEach(function(g){if(skip[g.name])return;g.items.forEach(function(it){if(it.p||!ok(it))return;var bank=QBANK[it.id]&&QBANK[it.id].length?QBANK[it.id]:[it.full||it.t];bank.forEach(function(x,i){out.push(qEntry(it,i));});});});});return out;}
+  function pool(tid){var p=qs(tid,function(it){return it.w===w;});if(!p.length&&w>1)p=qs(tid,function(it){return it.w&&it.w<w;});return p;}
+  var left=PROBLEMS.filter(function(x){return x.w===w;});if(!left.length&&w>1)left=PROBLEMS.filter(function(x){return x.w&&x.w<w;});
+  var ds=[],order={E:0,M:1,H:2};
+  ['E','M','H'].forEach(function(d){if(ds.length>=PAPER.dsa[0])return;var c=left.filter(function(x){return x.diff===d;});if(c.length){var x=take(c,1,wt)[0];ds.push(x);left.splice(left.indexOf(x),1);}});
+  ds=ds.concat(take(left,PAPER.dsa[0]-ds.length,wt));
+  ds.sort(function(a,b){return (order[a.diff]||0)-(order[b.diff]||0);});
+  paper.dsa=ds.map(pEntry);
+  [['sd','system-design'],['lld','lld'],['ai','ai'],['cloud','cloud'],['beh','behavioural']].forEach(function(x){paper[x[0]]=take(pool(x[1]),PAPER[x[0]][0],function(e){return wt(e.it);});});
+  return paper;
+}
+// A kept paper is a map of part to question ids; it is used only when every id still resolves to a question.
+function resolvePaper(ids){
+  var paper={},k,ok=true;
+  for(k in ids){paper[k]=ids[k].map(function(id){if(k==='dsa'){var f=BY_ID[id];return f&&f.it.p?pEntry(f.it):null;}var at=id.lastIndexOf('#'),f2=BY_ID[id.slice(0,at)];return f2?qEntry(f2.it,Number(id.slice(at+1))):null;});if(paper[k].some(function(e){return !e;}))ok=false;}
+  return ok?paper:null;
+}
+function testPaper(w){var rec=testRec(w);return (rec.paper&&resolvePaper(rec.paper))||generatePaper(w,rec.seed||0);}
+function freezePaper(w){
+  var rec=testRec(w);if(rec.paper&&resolvePaper(rec.paper))return;
+  var p=generatePaper(w,rec.seed||0),ids={};Object.keys(p).forEach(function(k){ids[k]=p[k].map(function(e){return e.id;});});
+  rec.paper=ids;state.tests.weeks['w'+w]=rec;save('tests');
+}
 function testParts(w){
-  var skip={'Mock interviews':1,'Practice':1,'Revision':1,'Company question bank':1},parts=[];
-  function qtext(x){return Array.isArray(x)?x[0]:x;}
-  function pick(list){if(list.length<=2)return list;var st=((w-1)*2)%list.length;return [list[st],list[(st+1)%list.length]];}
-  function gather(tid,ok){var out=[];
-    if(tid==='dsa'){SECTIONS.forEach(function(sc){if(ok(sc))(QBANK[sc.id]||[sc.t]).forEach(function(q){out.push(qtext(q));});});return out;}
-    TRACKS.forEach(function(t){if(t.id===tid)t.groups.forEach(function(g){if(!skip[g.name])g.items.forEach(function(it){if(ok(it)&&!it.p)pick(QBANK[it.id]||[it.full||it.t]).forEach(function(q){out.push(qtext(q));});});});});return out;}
-  // A revision week has no new items of its own, so its test draws six questions from everything before it, rotating by week.
-  function items(tid){var out=gather(tid,function(x){return x.w===w;});
-    if(!out.length&&w>1){var all=gather(tid,function(x){return x.w<w;});if(all.length){var st=((w-1)*6)%all.length;for(var i=0;i<Math.min(6,all.length);i++)out.push(all[(st+i)%all.length]);}}
-    return out;}
-  function add(k,name,mins,task,list){if(list.length||k==='live')parts.push({k:k,name:name,mins:mins,task:task,list:list});}
-  if(w>=LIVE_FROM)add('live','Live mock interview',60,'Book and sit one live mock this week, rotating between DSA, system design and AI rounds. Score how it went and note the feedback you got.',[]);
-  add('dsa','DSA, timed',90,'Pick three problems below that you have not solved recently and give each one 30 minutes. No hints and no editorial until the timer ends.',items('dsa'));
-  add('sd','System design',45,'Answer one design question in full from a blank page, speaking aloud as you would to an interviewer. Give a two-minute answer to each of the others.',items('system-design'));
-  add('lld','LLD and machine coding',60,'Pick one build question and write working code from scratch, without opening your earlier solution. Answer the others aloud.',items('lld'));
-  add('ai','AI rounds',30,'Answer each question below aloud in about three minutes, then check yourself against your notes. For a coding question, write the code.',items('ai'));
-  add('cloud','Cloud and infrastructure',20,'Answer each question below aloud in about three minutes, naming the service, the limit and the trade-off. For a Docker or Kubernetes question, say the command or the manifest field you would use.',items('cloud'));
-  add('beh','Behavioural',15,'Answer each question below aloud in two minutes or less, and record yourself.',items('behavioural'));
+  var paper=testPaper(w),parts=[];
+  function add(k){var list=paper[k]||[],c=PAPER[k];if(list.length||k==='live')parts.push({k:k,name:PART_LABEL[k],per:c?c[1]:60,mins:c?list.length*c[1]:60,task:PART_TASK[k],list:list});}
+  if(w>=LIVE_FROM)add('live');
+  ['dsa','sd','lld','ai','cloud','beh'].forEach(add);
   return parts;
 }
+function testMins(parts){var m=0;parts.forEach(function(p){m+=p.mins;});return m;}
+function hoursText(m){var hh=Math.floor(m/60),mm=m%60;return (hh?hh+' h':'')+(mm?(hh?' ':'')+mm+' min':'')||'0 min';}
 function testsDone(){var n=0,k;for(k in state.tests.weeks)if(state.tests.weeks[k].done)n++;return n;}
 function testScore(w){
   var rec=state.tests.weeks['w'+w],parts=testParts(w),got=0,n=0;
   if(rec&&rec.scores)parts.forEach(function(p){if(rec.scores[p.k]!=null){got+=rec.scores[p.k];n++;}});
   return {got:got,max:parts.length*5,scored:n};
 }
-function setScore(w,parts,k,v){
-  var key='w'+w,rec=state.tests.weeks[key]||{scores:{},note:''},was=!!rec.done;
-  rec.scores[k]=v;
+function completeTest(w,parts,rec,was){
   if(!was&&parts.every(function(p){return rec.scores[p.k]!=null;}))rec.done=dkey(now());
-  state.tests.weeks[key]=rec;save('tests');render();
+  state.tests.weeks['w'+w]=rec;save('tests');render();
   if(!was&&rec.done){var sc=testScore(w);jr('test','Week '+w+' test: '+sc.got+' of '+sc.max);toast('Week '+w+' test complete: '+sc.got+' of '+sc.max,'trophy');confetti(window.innerWidth/2,window.innerHeight/3,60);}
+}
+function setScore(w,parts,k,v){var rec=testRec(w),was=!!rec.done;rec.scores[k]=v;completeTest(w,parts,rec,was);}
+function newPaper(w){
+  var rec=testRec(w),sc=testScore(w);
+  if(sc.scored)jr('test','Week '+w+': new paper, the old score of '+sc.got+' of '+sc.max+' dropped');
+  rec.seed=Date.now()%1000003;delete rec.paper;rec.scores={};rec.q={};delete rec.done;state.tests.weeks['w'+w]=rec;
+  if(ui.exam&&ui.exam.w===w)dropExam();
+  freezePaper(w);save('tests');render();toast('New paper for week '+w,'rotate');
 }
 function scoreCtl(val,onPick,label){
   var s=h('div',{class:'score',role:'group','aria-label':label});
   [0,1,2,3,4,5].forEach(function(v){s.appendChild(h('button',{type:'button','data-v':String(v),'aria-pressed':val===v?'true':'false','aria-label':label+': '+v,text:String(v),onclick:function(){onPick(v);}}));});
   return s;
 }
+/* Taking the test: one question at a time, each on its own clock, scored as you go. Pausing keeps the place (and survives
+   a reload); saving at the end writes a score per part, the average of its questions, so the trend and badges follow. */
+var EXAM_KEY='prep-exam',examTick=null;
+function examList(parts){var list=[];parts.forEach(function(p){if(p.k==='live')return;p.list.forEach(function(q,i){list.push({part:p,q:q,n:i+1});});});return list;}
+function saveExam(){try{if(ui.exam&&!ui.exam.finished)localStorage.setItem(EXAM_KEY,JSON.stringify(ui.exam));else localStorage.removeItem(EXAM_KEY);}catch(e){}}
+function dropExam(){ui.exam=null;clearInterval(examTick);examTick=null;try{localStorage.removeItem(EXAM_KEY);}catch(e){}}
+function loadExam(){try{var e=JSON.parse(localStorage.getItem(EXAM_KEY)||'null');if(e&&e.w&&Date.now()-(e.started||0)<12*3600000&&(testRec(e.w).seed||0)===e.seed&&!e.finished)ui.exam=e;else localStorage.removeItem(EXAM_KEY);}catch(e){}}
+function startExam(w){
+  if(ui.exam&&ui.exam.w===w){openExam();return;}
+  if(ui.exam)dropExam();
+  freezePaper(w);
+  ui.exam={w:w,seed:testRec(w).seed||0,i:0,scores:{},started:Date.now(),qStart:Date.now(),elapsed:0,finished:false};
+  saveExam();jr('test','Week '+w+' test started');openExam();
+}
+function pauseExam(){if(!ui.exam||ui.exam.finished)return;ui.exam.elapsed=Date.now()-ui.exam.qStart;clearInterval(examTick);examTick=null;saveExam();}
+function examScore(v){
+  var e=ui.exam;if(!e||e.finished)return;
+  var list=examList(testParts(e.w)),cur=list[e.i];if(!cur)return;
+  e.scores[cur.q.id]=v;e.i++;e.qStart=Date.now();e.elapsed=0;
+  if(e.i>=list.length)e.finished=true;
+  saveExam();openExam();
+}
+function finishExam(){
+  var e=ui.exam;if(!e)return;
+  var w=e.w,parts=testParts(w),rec=testRec(w),was=!!rec.done;
+  rec.q=Object.assign({},rec.q||{},e.scores);
+  parts.forEach(function(p){if(p.k==='live'||!p.list.length)return;var sum=0;p.list.forEach(function(q){sum+=e.scores[q.id]||0;});rec.scores[p.k]=Math.round(sum/p.list.length);});
+  dropExam();ui.overlay=null;overlay.classList.remove('on');overlay.textContent='';
+  completeTest(w,parts,rec,was);
+  if(!rec.done&&parts.some(function(p){return p.k==='live';}))toast('Saved. Score the live mock on the page to complete week '+w+'.','clipboard');
+  ui.open['test|'+w]=true;if(route()!=='weekly-test')location.hash='weekly-test';
+}
+function openExam(){
+  var e=ui.exam;if(!e)return;
+  var parts=testParts(e.w),list=examList(parts);
+  if(e.i>=list.length)e.finished=true;
+  if(!e.finished){e.qStart=Date.now()-(e.elapsed||0);e.elapsed=0;}
+  ui.overlay='exam';overlay.textContent='';
+  var close=h('button',{type:'button',class:'ibtn close','aria-label':e.finished?'Close':'Pause the test',onclick:closeOverlay},icon('x'));
+  if(e.finished){
+    var rows=[],got=0,max=0;
+    parts.forEach(function(p){if(p.k==='live'||!p.list.length)return;var sum=0;p.list.forEach(function(q){sum+=e.scores[q.id]||0;});var sc=Math.round(sum/p.list.length);got+=sc;max+=5;
+      rows.push(h('div',{class:'drow'},h('span',null,h('b',{text:p.name}),h('small',{text:p.list.map(function(q){return (e.scores[q.id]||0)+' of 5';}).join(' · ')})),h('span',{class:'pill '+(sc>=4?'good':sc>=3?'':'late'),text:sc+' of 5'})));});
+    var dlg0=h('div',{class:'dialog sheet drill',role:'dialog','aria-label':'Test finished'},close,
+      h('h2',{text:'Week '+e.w+' test: '+got+' of '+max}),
+      h('p',{class:'hint',style:'text-align:left;margin:0 0 .75rem',text:'Each part scores the average of its questions. Save it and the week’s trend, badges and weak spots follow.'+(parts.some(function(p){return p.k==='live';})?' The live mock is scored on the page once you have sat it.':'')}),
+      h('div',{class:'dlist'},rows),
+      h('div',{class:'row',style:'border:0;padding:1rem 0 0;justify-content:flex-start'},
+        h('button',{type:'button',class:'btn',onclick:finishExam},icon('check'),'Save the score'),
+        armed('btn ghost','Discard','Tap again to discard',function(){dropExam();closeOverlay();render();toast('Test discarded','x');})));
+    overlay.appendChild(dlg0);overlay.classList.add('on');clearInterval(examTick);examTick=null;return;
+  }
+  var cur=list[e.i],p=cur.part,q=cur.q,nIn=p.list.length;
+  var dlg=h('div',{class:'dialog sheet drill',role:'dialog','aria-label':'Week '+e.w+' test, question '+(e.i+1)+' of '+list.length},close,
+    h('div',{class:'dhead'},h('span',{class:'eyebrow2',text:'Week '+e.w+' test · '+p.name+(nIn>1?' '+cur.n+' of '+nIn:'')+' · '+(e.i+1)+' of '+list.length}),h('span',{class:'dclock',id:'examClock',text:clockText(p.per*60000)})),
+    h('div',{class:'mini',style:'max-width:none;margin:.4rem 0 1rem'},h('i',{style:'width:'+(e.i/list.length*100)+'%'})),
+    h('div',{class:'meta',style:'margin:0 0 .6rem'},h('span',{class:'pill'},icon('timer'),p.per+' min'),q.diff?h('span',{class:'pill d'+q.diff,text:q.diff==='E'?'Easy':q.diff==='M'?'Medium':'Hard'}):h('span',{class:'pill',text:q.it.full||q.it.t})),
+    h('p',{class:'dq',text:q.text}),
+    h('p',{class:'hint',style:'text-align:left;margin:.5rem 0 0'},p.task+' ',q.solve?h('a',{class:'ilink',href:q.solve,target:'_blank',rel:'noopener noreferrer'},q.solve.indexOf('leetcode.com')>=0?'Solve on LeetCode':'Solve on TUF+',icon('ext')):null,q.link?h('a',{class:'ilink',href:q.link,target:'_blank',rel:'noopener noreferrer'},'Check the answer',icon('ext')):null),
+    h('div',{class:'row',style:'border:0;padding:1rem 0 0;justify-content:flex-start'},h('span',{class:'scorelab',text:'Score it'}),scoreCtl(e.scores[q.id],examScore,'Score for this question'),h('button',{type:'button',class:'link',text:'Pause',onclick:closeOverlay})),
+    h('div',{class:'pal-foot',style:'margin:1rem -1.25rem -1.25rem'},h('span',null,h('span',{class:'kbd',text:'0 to 5'}),' score and move on'),h('span',null,h('span',{class:'kbd',text:'Esc'}),' pause')));
+  overlay.appendChild(dlg);overlay.classList.add('on');
+  if(examTick)clearInterval(examTick);
+  examTick=setInterval(function(){var el=document.getElementById('examClock');if(!el||!ui.exam||ui.exam.finished)return;var left=p.per*60000-(Date.now()-ui.exam.qStart);el.textContent=left>=0?clockText(left):'Over by '+clockText(-left);el.classList.toggle('over',left<0);},500);
+}
 function viewTests(){
   var out=[],idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx()),due=Math.max(0,Math.min(WEEKS,tp>=DAYS-1?WEEKS:Math.floor((tp+1)/7))),w,k;
   out.push(h('div',{class:'page-head'},h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),'Weekly tests'),
-    h('p',{class:'sub',text:'Every Sunday, test yourself on the week you just finished: closed book, on a timer, scored honestly. You run these yourself until the end of January. From February, each week adds one live mock on a platform.'})),
+    h('p',{class:'sub',text:'Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform.'})),
     h('div',{class:'tools'},[['Exponent peer practice','https://www.tryexponent.com/practice'],['DSA mocks','https://www.tryexponent.com/practice/data-structures-and-algorithms-mock-interviews'],['System design mocks','https://www.tryexponent.com/practice/system-design-mock-interviews']].map(function(l){return h('a',{class:'btn ghost sm',href:l[1],target:'_blank',rel:'noopener noreferrer'},l[0],icon('ext'));}))));
   var sum=0,cnt_=0,per={};
   for(w=1;w<=WEEKS;w++){var rec=state.tests.weeks['w'+w];if(rec&&rec.done){var sc=testScore(w);sum+=sc.got/sc.max;cnt_++;}
@@ -1199,19 +1303,31 @@ function viewTests(){
     h('div',null,h('b',{style:'background:var(--good)',text:'5'}),'Clean and inside the time'),h('div',null,h('b',{style:'background:var(--good)',text:'4'}),'Right, with small slips'),
     h('div',null,h('b',{style:'background:var(--warn-fill);color:#1a1200',text:'3'}),'Partly right, or over time'),h('div',null,h('b',{style:'background:var(--bad)',text:'2'}),'Mostly stuck'),
     h('div',null,h('b',{style:'background:var(--bad)',text:'1'}),'Could not start'),h('div',null,h('b',{style:'background:var(--bad)',text:'0'}),'Skipped'))));
+  if(ui.exam)out.push(h('div',{class:'card strip'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{class:'txt',text:'Week '+ui.exam.w+' test is paused at question '+(ui.exam.i+1)+'.'}),h('button',{type:'button',class:'btn sm',onclick:function(){startExam(ui.exam.w);}},icon('play'),'Resume')));
   out.push(h('div',{class:'sec'},h('h2',{text:'Tests'}),h('span',{class:'aside',text:'Week '+Math.max(1,due)+' is the one due now'})));
   for(w=1;w<=WEEKS;w++){(function(w){
-    var parts=testParts(w),rec=state.tests.weeks['w'+w]||{scores:{},note:''},sc=testScore(w),day=addDays(START,p2c(Math.min(w*7-1,DAYS-1))),key='test|'+w;
+    if(w<=due)freezePaper(w);
+    var parts=testParts(w),rec=state.tests.weeks['w'+w]||{scores:{},note:''},sc=testScore(w),day=addDays(START,p2c(Math.min(w*7-1,DAYS-1))),key='test|'+w,inProg=ui.exam&&ui.exam.w===w;
     var open=key in ui.open?ui.open[key]:w===Math.max(1,due);
     var statusPill=sc.scored?h('span',{class:'pill '+(rec.done?'good':'primary')},icon(rec.done?'check':'pencil'),sc.got+' of '+sc.max):h('span',{class:'pill'},w<=due?'Not taken yet':'Upcoming');
     var det=h('details',{class:'grp'+(rec.done?' complete':''),open:open,id:'test_'+w},h('summary',null,
       h('span',{class:'tsum'},h('span',{text:'Week '+w+' test'+(w>=LIVE_FROM?', with a live mock':'')}),h('small',{text:fmt(day)})),statusPill,icon('chevron','chev')));
     det.addEventListener('toggle',function(){ui.open[key]=det.open;});
     var body=h('div',{class:'body'});
+    var paperBtn=sc.scored?armed('btn ghost sm','New paper','Tap again: new questions, scores dropped',function(){newPaper(w);}):h('button',{type:'button',class:'btn ghost sm',onclick:function(){newPaper(w);}},icon('rotate'),'New paper');
+    body.appendChild(h('div',{class:'row',style:'border:0;padding:.5rem 0 .75rem;justify-content:flex-start'},
+      h('button',{type:'button',class:'btn sm',onclick:function(){startExam(w);}},icon('play'),inProg?'Resume, question '+(ui.exam.i+1):rec.done?'Retake the test':'Take the test'),paperBtn,
+      h('span',{class:'scorelab',text:'About '+hoursText(testMins(parts))+' in all'+(rec.paper?'':w<=due?'':', draft until the week is due')})));
     parts.forEach(function(p){
       var tk=w+'|'+p.k,running=ui.timer&&ui.timer.key===tk;
-      var box=h('div',{class:'part'},h('h3',null,p.name,h('span',{class:'pill'},icon('timer'),p.mins+' min')),h('p',{text:p.task}));
-      if(p.list.length){var ol=h('ol');p.list.forEach(function(x){ol.appendChild(h('li',{text:x}));});box.appendChild(ol);}
+      var box=h('div',{class:'part'},h('h3',null,p.name,h('span',{class:'pill'},icon('timer'),p.list.length>1?p.list.length+' × '+p.per+' min':p.mins+' min')),h('p',{text:p.task}));
+      if(p.list.length){var ol=h('ol',{class:'paper'});p.list.forEach(function(x){
+        var li=h('li',null,h('span',{text:x.text}));
+        if(x.diff)li.appendChild(h('span',{class:'pill d'+x.diff,text:x.diff==='E'?'Easy':x.diff==='M'?'Medium':'Hard'}));
+        if(x.solve)li.appendChild(h('a',{class:'ilink',href:x.solve,target:'_blank',rel:'noopener noreferrer'},x.solve.indexOf('leetcode.com')>=0?'Solve on LeetCode':'Solve on TUF+',icon('ext')));
+        if(x.link)li.appendChild(h('a',{class:'ilink',href:x.link,target:'_blank',rel:'noopener noreferrer'},'Answer',icon('ext')));
+        if(rec.q&&rec.q[x.id]!=null)li.appendChild(h('span',{class:'pill '+(rec.q[x.id]>=4?'good':rec.q[x.id]>=3?'':'late'),text:rec.q[x.id]+' of 5'}));
+        ol.appendChild(li);});box.appendChild(ol);}
       box.appendChild(h('div',{class:'row'},
         h('button',{type:'button',class:'btn '+(running?'danger':'ghost')+' sm',onclick:function(){if(running)stopTimer();else startTimer(tk,p.mins,'Week '+w+': '+p.name);}},icon(running?'square':'play'),running?'Stop the timer':'Start '+p.mins+'-minute timer'),
         h('span',{class:'scorelab',text:'Score'}),scoreCtl(rec.scores[p.k],function(v){setScore(w,parts,p.k,v);},'Score for '+p.name)));
@@ -1226,7 +1342,7 @@ function viewTests(){
 
 /* ---------- overlays: command palette and settings ---------- */
 var overlay=document.getElementById('overlay');
-function closeOverlay(){if(ui.overlay==='drill'&&ui.drill){finishDrill();ui.drill=null;}overlay.classList.remove('on');overlay.textContent='';ui.overlay=null;ui.pal=null;}
+function closeOverlay(){var was=ui.overlay;if(was==='drill'&&ui.drill){finishDrill();ui.drill=null;}if(was==='exam')pauseExam();overlay.classList.remove('on');overlay.textContent='';ui.overlay=null;ui.pal=null;if(was==='exam')render();}
 overlay.addEventListener('click',function(e){if(e.target===overlay)closeOverlay();});
 function openPalette(){
   ui.overlay='palette';ui.pal={q:'',sel:0};overlay.textContent='';
@@ -1250,6 +1366,7 @@ function palItems(q){
     {icon:'moon',label:'Switch theme',run:cycleTheme},
     cloudState==='out'?{icon:'user',label:'Sign in to sync across devices',run:openSignIn}:cloudState==='in'?{icon:'logout',label:'Sign out',run:signOutCloud}:null,
     {icon:'zap',label:'Drill 10 questions',run:function(){startDrill(null);}},
+    {icon:'clipboard',label:ui.exam?'Resume the week '+ui.exam.w+' test':'Take the week '+Math.max(1,testDue())+' test',run:function(){startExam(ui.exam?ui.exam.w:Math.max(1,testDue()));}},
     {icon:'rotate',label:'Open the review queue',run:function(){location.hash='review';}},
     {icon:'database',label:'Local database: restore points and reset',run:openData},
     {icon:'history',label:'Save a restore point now',run:function(){takeSnapshot('Saved by you').then(function(ok){toast(ok?'Restore point saved':'No database here, so nothing saved','history');});}},
@@ -1431,11 +1548,13 @@ document.addEventListener('keydown',function(e){
   if(e.key==='Escape'&&ui.overlay){closeOverlay();return;}
   if(ui.overlay==='palette')palKey(e);
   if(ui.overlay==='drill'&&ui.drill&&ui.drill.i<ui.drill.list.length&&!e.metaKey&&!e.ctrlKey&&!e.altKey){if(e.key==='1')drillAnswer('ok');else if(e.key==='2')drillAnswer('shaky');else if(e.key==='3')drillAnswer('skip');}
+  if(ui.overlay==='exam'&&ui.exam&&!ui.exam.finished&&/^[0-5]$/.test(e.key)&&!e.metaKey&&!e.ctrlKey&&!e.altKey)examScore(Number(e.key));
 });
 window.addEventListener('hashchange',function(){render();if(!ui.scrolled)window.scrollTo(0,0);});
 window.addEventListener('resize',function(){if(route()==='applications'&&!ui.appView)render();});
 loadState().then(function(){
-  applyProfile();migrate();loadWatch();render();connect();
+  applyProfile();migrate();loadWatch();loadExam();render();connect();
+  if(ui.exam)toast('Week '+ui.exam.w+' test is paused at question '+(ui.exam.i+1)+'.','clipboard',{label:'Resume',run:function(){startExam(ui.exam.w);}});
   dailySnapshot();
   if(dbOn)DB.recent(40).then(function(l){recent=l;},function(){});
   registerSw();
