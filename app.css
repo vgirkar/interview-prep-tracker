@@ -529,3 +529,4 @@ button[data-arm]{outline:2px solid var(--bad);outline-offset:2px}
 .foot .link{margin-left:.75rem}
 .paper li{display:flex;flex-wrap:wrap;gap:.3rem .5rem;align-items:center}
 .paper li>span:first-child{flex:1 1 16rem;min-width:0}
+.navsec{font-size:.6875rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:.9rem .75rem .25rem}

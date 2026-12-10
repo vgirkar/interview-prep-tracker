@@ -36,6 +36,18 @@ function toggleRest(c){
   toast(i>=0?'Rest day removed. The plan now ends '+end+'.':'Rest day on '+fmtShort(addDays(START,c))+'. Everything after it moves a day later, so the plan ends '+end+'.','moon');
 }
 function weekStart(w){return addDays(START,(w-1)*7);}
+/* Phases: interview prep, a short break, then the full stack roadmap, all on one calendar. A plan day belongs to one
+   phase or to the break; a week belongs to one phase; a phase's last week can be short, so its test sits on its last day. */
+function phaseAt(d){for(var i=0;i<PHASES.length;i++)if(d>=PHASES[i].from&&d<=PHASES[i].to)return PHASES[i];return null;}
+function phaseOfWeek(w){return PHW(w)||(w<PHASES[0].w0?PHASES[0]:PHASES[PHASES.length-1]);}
+function phaseEnd(w){var p=PHW(w);return p?p.to:DAYS-1;}
+function testDay(w){return Math.min(w*7-1,phaseEnd(w));}
+function testWeekOn(d){for(var w=1;w<=WEEKS;w++)if(testDay(w)===d)return w;return 0;}
+function nextPhase(d){return PHASES.filter(function(x){return x.from>d;})[0]||null;}
+function phaseLabel(d){var p=phaseAt(d);if(p)return p.short+' day '+(d-p.from+1)+' of '+(p.to-p.from+1);var nx=nextPhase(d);return nx?'Break until '+fmtShort(addDays(START,p2c(nx.from))):'Plan complete';}
+function weekLabel(w){var p=phaseOfWeek(w);return p.short+' week '+(w-p.w0+1)+' of '+(p.w1-p.w0+1);}
+function curPhase(){var d=pd(curIdx());return phaseAt(d)||nextPhase(d)||PHASES[PHASES.length-1];}
+function phasesText(){return PHASES.map(function(p,i){return (i?'then the ':'')+p.name.charAt(0).toLowerCase()+p.name.slice(1)+' from '+fmtShort(addDays(START,p2c(p.from)))+' to '+fmtShort(addDays(START,p2cEnd(p.to)));}).join(', ');}
 
 /* ---------- state ---------- */
 var LS='prep-tracker-v1';
@@ -292,10 +304,13 @@ var ICONS={
   database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/>',
   history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
-  stopwatch:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M12 2v2"/>'
+  stopwatch:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M12 2v2"/>',
+  terminal:'<path d="m4 17 6-6-6-6M12 19h8"/>',
+  braces:'<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.5-9.17 4.18a2 2 0 0 1-1.66 0L2 12.5M22 17.5l-9.17 4.18a2 2 0 0 1-1.66 0L2 17.5"/>'
 };
 function icon(n,cls){var s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','ic'+(cls?' '+cls:''));s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[n]||'';return s;}
-var META={today:{icon:'calendar'},dsa:{icon:'code',col:'var(--c-dsa)'},'system-design':{icon:'server',col:'var(--c-sd)'},lld:{icon:'cube',col:'var(--c-lld)'},behavioural:{icon:'chat',col:'var(--c-beh)'},applications:{icon:'briefcase',col:'var(--c-apps)'},ai:{icon:'sparkles',col:'var(--c-ai)'},cloud:{icon:'cloud',col:'var(--c-cloud)'},'weekly-test':{icon:'clipboard',col:'var(--c-test)'},review:{icon:'rotate'}};
+var META={today:{icon:'calendar'},dsa:{icon:'code',col:'var(--c-dsa)'},'system-design':{icon:'server',col:'var(--c-sd)'},lld:{icon:'cube',col:'var(--c-lld)'},behavioural:{icon:'chat',col:'var(--c-beh)'},applications:{icon:'briefcase',col:'var(--c-apps)'},ai:{icon:'sparkles',col:'var(--c-ai)'},cloud:{icon:'cloud',col:'var(--c-cloud)'},'weekly-test':{icon:'clipboard',col:'var(--c-test)'},review:{icon:'rotate'},py:{icon:'terminal',col:'var(--c-dsa)'},js:{icon:'braces',col:'var(--c-beh)'},node:{icon:'layers',col:'var(--c-lld)'}};
 function tcol(id){return (META[id]&&META[id].col)||'var(--primary)';}
 function allItems(track){
   var out=[];track.groups.forEach(function(g){g.items.forEach(function(it){out.push(it);});});
@@ -557,14 +572,18 @@ function navLink(t,r,mobile){
 }
 function renderNav(r){
   navEl.textContent='';tabsEl.textContent='';
-  TABS.forEach(function(t){navEl.appendChild(navLink(t,r,false));tabsEl.appendChild(navLink(t,r,true));});
+  var lastPh='prep';
+  TABS.forEach(function(t){
+    var tr=TRACKS.filter(function(x){return x.id===t[0];})[0],ph=tr?tr.phase:(t[0]==='weekly-test'||t[0]==='review'?'both':'prep');
+    if(ph!==lastPh){navEl.appendChild(h('div',{class:'navsec',text:ph==='both'?'Every week':'From '+fmtShort(addDays(START,p2c(PHASES[1].from)))}));lastPh=ph;}
+    navEl.appendChild(navLink(t,r,false));tabsEl.appendChild(navLink(t,r,true));});
   var act=tabsEl.querySelector('[aria-current="page"]');
   if(act&&r!==ui.lastRoute)tabsEl.scrollLeft=act.offsetLeft-tabsEl.clientWidth/2+act.offsetWidth/2;
   var ci=curIdx(),idx=dayIndex(now()),T=totalDays(),tp=pd(ci),rest=isRest(ci)&&idx>=0&&idx<T,endS=fmtShort(addDays(START,T-1));
   dayprogEl.textContent='';
-  dayprogEl.appendChild(h('b',{text:idx<0?'Starts '+fmtShort(START):idx>=T?'Plan complete':rest?'Rest day':'Day '+(tp+1)+' of '+DAYS}));
+  dayprogEl.appendChild(h('b',{text:idx<0?'Starts '+fmtShort(START):idx>=T?'Plan complete':rest?'Rest day':phaseLabel(tp)}));
   dayprogEl.appendChild(h('div',{class:'mini',style:'max-width:none'},h('i',{style:'width:'+((idx<0?0:tp+(rest?0:1))/DAYS*100)+'%'})));
-  dayprogEl.appendChild(h('div',{style:'margin-top:.4rem',text:idx<0?weeksText(T)+', to '+endS:idx>=T?'Ended '+endS:(T-1-ci)+' days to go, week '+curWeek()+' of '+WEEKS}));
+  dayprogEl.appendChild(h('div',{style:'margin-top:.4rem',text:idx<0?weeksText(T)+', to '+endS:idx>=T?'Ended '+endS:(T-1-ci)+' days to go, '+weekLabel(curWeek()).toLowerCase()}));
   document.querySelectorAll('.brand small').forEach(function(el){el.textContent=fmtShort(START)+' to '+endS;});
   document.querySelectorAll('[data-account]').forEach(function(el){
     el.textContent='';
@@ -683,14 +702,15 @@ function viewToday(){
   var out=[],idx=dayIndex(now()),ci=curIdx(),cw=curWeek(),act=activity(),st=streak(act),lv=level(),todayK=dkey(now()),T=totalDays(),tp=pd(ci),restToday=isRest(ci)&&idx>=0&&idx<T,nRest=pauses().length,endS=fmtShort(addDays(START,T-1));
   if(ui.selDay==null)ui.selDay=ci;
   var left=T-1-ci;
-  var headline=idx<0?'Starts '+fmtShort(START):idx>=T?'Plan complete':restToday?'Rest day':'Week '+cw+' of '+WEEKS;
-  var sub=idx<0?'Your plan runs for '+weeksText(T)+' at '+HOURS_DAY+' hours a day, from '+START.toLocaleDateString('en-GB',{day:'numeric',month:'long'})+' to '+endS+'. Everything you tick before then still counts.':idx>=T?'The plan ended on '+endS+'. Everything you logged is still here.':fmt(now())+'. '+left+(left===1?' day':' days')+' to go'+(nRest?', ending '+endS+' after '+nRest+(nRest===1?' rest day':' rest days'):'')+'.';
+  var phNow=phaseAt(tp),cph=curPhase();
+  var headline=idx<0?'Starts '+fmtShort(START):idx>=T?'Plan complete':restToday?'Rest day':phNow?weekLabel(cw):'Break';
+  var sub=idx<0?'Your plan runs at '+HOURS_DAY+' hours a day: '+phasesText()+'. Everything you tick before then still counts.':idx>=T?'The plan ended on '+endS+'. Everything you logged is still here.':!phNow?'A short break. The '+cph.name.toLowerCase()+' starts '+fmtShort(addDays(START,p2c(cph.from)))+', '+left+(left===1?' day':' days')+' to go in all.':fmt(now())+'. '+left+(left===1?' day':' days')+' to go'+(nRest?', ending '+endS+' after '+nRest+(nRest===1?' rest day':' rest days'):'')+'.';
   var openToday=0,openP=0;if(!restToday)TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&onDay(it,ci)&&!state.checks.done[it.id]){if(it.p)openP++;else openToday++;}});});
   var bento=h('div',{class:'bento'});
   function withIndex(el,i){el.style.setProperty('--i',i);bento.appendChild(el);}
 
   withIndex(h('section',{class:'card hero b-4'},
-    h('div',null,h('div',{class:'eyebrow',text:idx<0?'Interview prep':restToday?'Day '+(tp+1)+' of '+DAYS+' moves to tomorrow':'Day '+(tp+1)+' of '+DAYS}),h('h1',{text:headline}),h('p',{text:sub})),
+    h('div',null,h('div',{class:'eyebrow',text:idx<0?'Interview prep, then the full stack roadmap':restToday?phaseLabel(tp)+' moves to tomorrow':phaseLabel(tp)}),h('h1',{text:headline}),h('p',{text:sub})),
     h('div',{class:'row'},
       h('span',{class:'chip'},icon('flame'),st>0?st+'-day streak':'No streak yet'),
       h('span',{class:'chip'},icon('zap'),'Level '+lv.n+', '+lv.name),
@@ -737,12 +757,12 @@ function viewToday(){
     h('div',{class:'focus-row'},h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(25);}},icon('timer'),'Focus 25 min'),h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(50);}},icon('timer'),'Focus 50 min'))),3);
 
   var total=PROB_TOTAL,sv=problemsDone(),exp=Math.round(total*Math.min(1,span(ci)[1]/DSA_DAYS)),diff=sv-Math.round(total*Math.min(1,span(ci)[0]/DSA_DAYS));
-  var paceEl=idx<0?h('span',{class:'aside',text:'Pace starts '+fmtShort(START)}):h('span',{class:'pace '+(diff>=0?'ahead':'behind')},icon(diff>=0?'zap':'flame'),Math.abs(diff)<=2?'On pace':(diff>0?diff+' ahead of pace':Math.abs(diff)+' behind pace'));
+  var paceEl=idx<0?h('span',{class:'aside',text:'Pace starts '+fmtShort(START)}):cph.id!=='prep'?h('span',{class:'aside',text:cph.name}):h('span',{class:'pace '+(diff>=0?'ahead':'behind')},icon(diff>=0?'zap':'flame'),Math.abs(diff)<=2?'On pace':(diff>0?diff+' ahead of pace':Math.abs(diff)+' behind pace'));
   var prog=h('div',{class:'prog'});
-  prog.appendChild(h('a',{href:'#dsa'},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:'+tcol('dsa')}),'Sheet problems'),h('span',{class:'ct',text:sv+' of '+total+', pace '+exp}),
+  if(cph.id==='prep')prog.appendChild(h('a',{href:'#dsa'},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:'+tcol('dsa')}),'Sheet problems'),h('span',{class:'ct',text:sv+' of '+total+', pace '+exp}),
     h('div',{class:'bar',style:'--col:'+tcol('dsa')},h('i',{style:'width:'+Math.min(100,sv/total*100)+'%'}),h('b',{style:'left:'+Math.min(100,exp/total*100)+'%'}))));
   TRACKS.forEach(function(t){var c=counts(t);
-    if(t.id==='dsa')return;
+    if(t.id==='dsa'||t.phase!==cph.id)return;
     prog.appendChild(h('a',{href:'#'+t.id},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:'+tcol(t.id)}),t.name),h('span',{class:'ct',text:c.done+' of '+c.total}),
       h('div',{class:'bar',style:'--col:'+tcol(t.id)},h('i',{style:'width:'+(c.total?c.done/c.total*100:0)+'%'}))));});
   var hw=0,wc0=p2c((cw-1)*7),wc1=p2cEnd(cw*7-1),wgoal=0;for(var j=wc0;j<=wc1;j++){if(isRest(j))continue;wgoal+=HOURS_DAY;var dd=state.log.days[dkey(addDays(START,j))];if(dd)hw+=Number(dd.hours)||0;}
@@ -777,7 +797,8 @@ function viewToday(){
     h('button',{type:'button',class:'btn ghost sm',title:'A rest day has nothing planned. Everything from it onwards moves one day later.',onclick:function(){toggleRest(ui.selDay);}},icon('moon'),isRest(ui.selDay)?'Undo rest day':'Rest day'))));
   var sp=pd(ui.selDay),selRest=isRest(ui.selDay);
   var spq=span(ui.selDay),spk=Math.ceil(spq[0]-1e-9);
-  if(!selRest&&spk>=6&&spk<spq[1]-1e-9&&((spk+1)%7===0||spk===DAYS-1)){var tw=spk===DAYS-1?WEEKS:(spk+1)/7;out.push(h('div',{class:'card',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{style:'flex:1 1 14rem'},'Weekly test day: test yourself on everything from week '+tw+'.'),h('a',{class:'btn soft sm',href:'#weekly-test',text:'Open the week '+tw+' test'})));}
+  var tw=testWeekOn(spk);
+  if(!selRest&&tw&&spk>=6&&spk<spq[1]-1e-9){out.push(h('div',{class:'card',style:'display:flex;gap:.75rem;align-items:center;flex-wrap:wrap'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{style:'flex:1 1 14rem'},'Weekly test day: test yourself on everything from week '+tw+'.'),h('a',{class:'btn soft sm',href:'#weekly-test',text:'Open the week '+tw+' test'})));}
   var planCard=h('div',{class:'card'}),any=false,late=0;
   if(selRest)TRACKS.forEach(function(t){var list=allItems(t).filter(function(it){return it.w&&state.checks.done[it.id]===sk;});if(!list.length)return;any=true;planCard.appendChild(h('div',{class:'grpname'},h('i',{class:'dot',style:'--col:'+tcol(t.id)}),t.name));list.forEach(function(it){planCard.appendChild(itemRow(it,t,cw,false));});});
   else TRACKS.forEach(function(t){
@@ -795,8 +816,8 @@ function viewToday(){
   out.push(planCard);
 
   out.push(h('div',{class:'sec'},h('h2',{text:'A '+HOURS_DAY+'-hour day'}),h('span',{class:'aside',text:'How the hours split'})));
-  var splitCard=h('div',{class:'card split'});
-  SPLIT.forEach(function(s){splitCard.appendChild(h('a',{href:'#'+s[2]},h('i',{class:'dot',style:'--col:'+tcol(s[2])}),h('span',{class:'nm',text:s[0]}),h('span',{class:'ct',text:s[1]}),icon('right')));});
+  var splitCard=h('div',{class:'card split'}),selPh=phaseAt(sp)||nextPhase(sp)||PHASES[PHASES.length-1];
+  (SPLITS[selPh.id]||SPLIT).forEach(function(s){splitCard.appendChild(h('a',{href:'#'+s[2]},h('i',{class:'dot',style:'--col:'+tcol(s[2])}),h('span',{class:'nm',text:s[0]}),h('span',{class:'ct',text:s[1]}),icon('right')));});
   out.push(splitCard);
 
   var selW=Math.min(WEEKS-1,Math.floor(sp/7));
@@ -967,7 +988,7 @@ function viewReview(){
   out.push(h('div',{class:'card'},h('div',{class:'kpis'},
     kpi('rv_due',due.length,'Due for review',due.length?'warn':null),kpi('rv_queue',all.length,'In the queue'),
     kpi('rv_asked',dr.asked,'Questions drilled',dr.asked?'good':null),kpi('rv_ok',dr.asked?Math.round(dr.ok/dr.asked*100)+'%':'–','Nailed in drills'),kpi('rv_timed',timed.length,'Timed solves')),
-    h('div',{class:'toolbar',style:'margin-bottom:0'},h('span',{class:'scorelab',text:'Drill from'}),seg([['all','Everything']].concat(TRACKS.map(function(t){return [t.id,t.id==='dsa'?'DSA':t.id==='system-design'?'Design':t.id==='lld'?'LLD':t.id==='ai'?'AI':t.id==='cloud'?'Cloud':t.name];})),ui.drillScope,function(v){ui.drillScope=v;render();},'Drill scope'))));
+    h('div',{class:'toolbar',style:'margin-bottom:0'},h('span',{class:'scorelab',text:'Drill from'}),seg([['all','Everything']].concat(TRACKS.map(function(t){return [t.id,t.id==='dsa'?'DSA':t.id==='system-design'?'Design':t.id==='lld'?'LLD':t.id==='ai'?'AI':t.id==='cloud'?'Cloud':t.id==='py'?'Python':t.id==='js'?'JS and TS':t.id==='node'?'MERN':t.name];})),ui.drillScope,function(v){ui.drillScope=v;render();},'Drill scope'))));
 
   out.push(h('div',{class:'sec'},h('h2',{text:'Due for review'}),h('span',{class:'aside',text:due.length?'Got it moves it further out, Still shaky brings it back tomorrow':'Items come here when their date arrives'})));
   var dueCard=h('div',{class:'card'});
@@ -1136,38 +1157,52 @@ function viewApps(){
 }
 
 /* ---------- weekly tests ---------- */
-var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud',beh:'Behavioural'};
+var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud',beh:'Behavioural',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
 /* A weekly test is a random paper drawn from the week just finished: how many questions each part takes and the minutes
    each one gets. The paper is fixed once the week is due (its ids are kept with the record) so it reads the same on every
    open and every device; New paper draws another one. A revision week draws from every week before it, weighted towards
    whatever is shaky, slow or marked to revise. */
-var PAPER={dsa:[3,30],sd:[1,45],lld:[1,60],ai:[3,3],cloud:[2,3],beh:[2,2]},PART_TASK={
+var PART_TASK={
   live:'Book and sit one live mock this week, rotating between DSA, system design and AI rounds. Score how it went here and note the feedback you got.',
   dsa:'Thirty minutes a problem, no hints and no editorial until the clock runs out. Easy first, then medium, then hard.',
   sd:'Design it in full from a blank page, speaking aloud as you would to an interviewer: requirements, estimates, the high-level design, then the deep dives.',
   lld:'Write working code from scratch, without opening your earlier solution. Classes first, then the core flow, then the edge cases.',
   ai:'Answer aloud in about three minutes, then check yourself against your notes. For a coding question, write the code.',
   cloud:'Answer aloud in about three minutes, naming the service, the limit and the trade-off. For Docker or Kubernetes, say the command or the manifest field you would use.',
-  beh:'Answer aloud in two minutes or less, in STAR form, and record yourself.'};
-var PART_LABEL={live:'Live mock interview',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud and infrastructure',beh:'Behavioural'};
+  beh:'Answer aloud in two minutes or less, in STAR form, and record yourself.',
+  py:'Answer aloud in about four minutes: the concept, the code you would write, and the trap people fall into.',
+  js:'Answer aloud in about four minutes, with the code or the type you would write.',
+  node:'Answer aloud in about four minutes: the API, the data model or the React code you would write, and why.',
+  build:'Sixty minutes from an empty folder: working code, one test, and a two-minute walkthrough of the trade-offs.'};
+var PART_LABEL={live:'Live mock interview',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud and infrastructure',beh:'Behavioural',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
+var PART_TRACK={sd:'system-design',lld:'lld',ai:'ai',cloud:'cloud',beh:'behavioural',py:'py',js:'js',node:'node'};
+var TEST_SKIP={'Mock interviews':1,'Practice':1,'Revision':1,'Company question bank':1,'Build exercises':1,'Interview practice':1,'Capstone: Python full stack':1,'MERN capstone':1,'Code comprehension':1,'Live assignment, 90 minutes':1};
+function testConfig(w){return TESTS[phaseOfWeek(w).id]||TESTS.prep;}
 function rng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
 function testRec(w){return state.tests.weeks['w'+w]||{scores:{},note:''};}
-function testDue(){var idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx());return Math.max(0,Math.min(WEEKS,tp>=DAYS-1?WEEKS:Math.floor((tp+1)/7)));}
+function testDue(){var idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx()),due=0;for(var w=1;w<=WEEKS;w++)if(testDay(w)<=tp)due=w;return due;}
 function qEntry(it,i){var bank=QBANK[it.id]&&QBANK[it.id].length?QBANK[it.id]:[it.full||it.t],x=bank[i];if(x==null)return null;return {id:it.id+'#'+i,text:Array.isArray(x)?x[0]:x,link:Array.isArray(x)&&x[1]?x[1]:'',it:it};}
 function pEntry(x){return {id:x.id,text:x.t,diff:x.diff,solve:x.u||'',it:x};}
 function generatePaper(w,seed){
-  var rnd=rng((seed%1000003)*7919+w*104729+17),skip={'Mock interviews':1,'Practice':1,'Revision':1,'Company question bank':1},paper={};
+  var rnd=rng((seed%1000003)*7919+w*104729+17),paper={},cfg=testConfig(w);
   function wt(it){return 1+(state.checks.shaky[it.id]||0)*2+(revOf(it.id)?2:0)+(state.checks.time[it.id]&&state.checks.time[it.id]>target(it)?2:0);}
   function take(pool,n,weight){var out=[],list=pool.slice();while(out.length<n&&list.length){var sum=0,i=0;list.forEach(function(e){sum+=weight(e);});var r=rnd()*sum;for(;i<list.length-1;i++){r-=weight(list[i]);if(r<=0)break;}out.push(list[i]);list.splice(i,1);}return out;}
-  function qs(tid,ok){var out=[];TRACKS.forEach(function(t){if(t.id!==tid)return;t.groups.forEach(function(g){if(skip[g.name])return;g.items.forEach(function(it){if(it.p||!ok(it))return;var bank=QBANK[it.id]&&QBANK[it.id].length?QBANK[it.id]:[it.full||it.t];bank.forEach(function(x,i){out.push(qEntry(it,i));});});});});return out;}
-  function pool(tid){var p=qs(tid,function(it){return it.w===w;});if(!p.length&&w>1)p=qs(tid,function(it){return it.w&&it.w<w;});return p;}
-  var left=PROBLEMS.filter(function(x){return x.w===w;});if(!left.length&&w>1)left=PROBLEMS.filter(function(x){return x.w&&x.w<w;});
-  var ds=[],order={E:0,M:1,H:2};
-  ['E','M','H'].forEach(function(d){if(ds.length>=PAPER.dsa[0])return;var c=left.filter(function(x){return x.diff===d;});if(c.length){var x=take(c,1,wt)[0];ds.push(x);left.splice(left.indexOf(x),1);}});
-  ds=ds.concat(take(left,PAPER.dsa[0]-ds.length,wt));
-  ds.sort(function(a,b){return (order[a.diff]||0)-(order[b.diff]||0);});
-  paper.dsa=ds.map(pEntry);
-  [['sd','system-design'],['lld','lld'],['ai','ai'],['cloud','cloud'],['beh','behavioural']].forEach(function(x){paper[x[0]]=take(pool(x[1]),PAPER[x[0]][0],function(e){return wt(e.it);});});
+  function qs(tid,ok){var out=[];TRACKS.forEach(function(t){if(t.id!==tid)return;t.groups.forEach(function(g){if(TEST_SKIP[g.name])return;g.items.forEach(function(it){if(it.p||!ok(it))return;var bank=QBANK[it.id]&&QBANK[it.id].length?QBANK[it.id]:[it.full||it.t];bank.forEach(function(x,i){out.push(qEntry(it,i));});});});});return out;}
+  function pool(tid){var p=qs(tid,function(it){return it.w===w;});if(!p.length&&w>1)p=qs(tid,function(it){return it.w&&it.w<w&&phaseOfWeek(it.w)===phaseOfWeek(w);});return p;}
+  function builds(){var out=[];TRACKS.forEach(function(t){if(t.phase!==phaseOfWeek(w).id)return;t.groups.forEach(function(g){if(g.name==='Build exercises')g.items.forEach(function(it){out.push(qEntry(it,0));});});});return out;}
+  function dsa(n){
+    var left=PROBLEMS.filter(function(x){return x.w===w;}),ds=[],order={E:0,M:1,H:2};
+    if(!left.length&&w>1)left=PROBLEMS.filter(function(x){return x.w&&x.w<w;});
+    ['E','M','H'].forEach(function(d){if(ds.length>=n)return;var c=left.filter(function(x){return x.diff===d;});if(c.length){var x=take(c,1,wt)[0];ds.push(x);left.splice(left.indexOf(x),1);}});
+    ds=ds.concat(take(left,n-ds.length,wt));
+    ds.sort(function(a,b){return (order[a.diff]||0)-(order[b.diff]||0);});
+    return ds.map(pEntry);
+  }
+  cfg.forEach(function(x){var k=x[0],n=x[1];
+    if(k==='dsa')paper[k]=dsa(n);
+    else if(k==='build')paper[k]=take(builds(),n,function(e){return wt(e.it);});
+    else paper[k]=take(pool(PART_TRACK[k]),n,function(e){return wt(e.it);});
+  });
   return paper;
 }
 // A kept paper is a map of part to question ids; it is used only when every id still resolves to a question.
@@ -1183,10 +1218,10 @@ function freezePaper(w){
   rec.paper=ids;state.tests.weeks['w'+w]=rec;save('tests');
 }
 function testParts(w){
-  var paper=testPaper(w),parts=[];
-  function add(k){var list=paper[k]||[],c=PAPER[k];if(list.length||k==='live')parts.push({k:k,name:PART_LABEL[k],per:c?c[1]:60,mins:c?list.length*c[1]:60,task:PART_TASK[k],list:list});}
-  if(w>=LIVE_FROM)add('live');
-  ['dsa','sd','lld','ai','cloud','beh'].forEach(add);
+  var paper=testPaper(w),parts=[],cfg=testConfig(w);
+  function add(k,per){var list=paper[k]||[];if(list.length||k==='live')parts.push({k:k,name:PART_LABEL[k],per:per,mins:k==='live'?60:list.length*per,task:PART_TASK[k],list:list});}
+  if(w>=LIVE_FROM&&phaseOfWeek(w).id==='prep')add('live',60);
+  cfg.forEach(function(x){add(x[0],x[2]);});
   return parts;
 }
 function testMins(parts){var m=0;parts.forEach(function(p){m+=p.mins;});return m;}
@@ -1281,9 +1316,9 @@ function openExam(){
   examTick=setInterval(function(){var el=document.getElementById('examClock');if(!el||!ui.exam||ui.exam.finished)return;var left=p.per*60000-(Date.now()-ui.exam.qStart);el.textContent=left>=0?clockText(left):'Over by '+clockText(-left);el.classList.toggle('over',left<0);},500);
 }
 function viewTests(){
-  var out=[],idx=dayIndex(now()),tp=idx<0?-1:pd(curIdx()),due=Math.max(0,Math.min(WEEKS,tp>=DAYS-1?WEEKS:Math.floor((tp+1)/7))),w,k;
+  var out=[],due=testDue(),w,k;
   out.push(h('div',{class:'page-head'},h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),'Weekly tests'),
-    h('p',{class:'sub',text:'Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform.'})),
+    h('p',{class:'sub',text:'Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform. From 26 April the paper follows the roadmap: Python, JavaScript and Node questions and one sixty-minute build.'})),
     h('div',{class:'tools'},[['Exponent peer practice','https://www.tryexponent.com/practice'],['DSA mocks','https://www.tryexponent.com/practice/data-structures-and-algorithms-mock-interviews'],['System design mocks','https://www.tryexponent.com/practice/system-design-mock-interviews']].map(function(l){return h('a',{class:'btn ghost sm',href:l[1],target:'_blank',rel:'noopener noreferrer'},l[0],icon('ext'));}))));
   var sum=0,cnt_=0,per={};
   for(w=1;w<=WEEKS;w++){var rec=state.tests.weeks['w'+w];if(rec&&rec.done){var sc=testScore(w);sum+=sc.got/sc.max;cnt_++;}
@@ -1307,11 +1342,11 @@ function viewTests(){
   out.push(h('div',{class:'sec'},h('h2',{text:'Tests'}),h('span',{class:'aside',text:'Week '+Math.max(1,due)+' is the one due now'})));
   for(w=1;w<=WEEKS;w++){(function(w){
     if(w<=due)freezePaper(w);
-    var parts=testParts(w),rec=state.tests.weeks['w'+w]||{scores:{},note:''},sc=testScore(w),day=addDays(START,p2c(Math.min(w*7-1,DAYS-1))),key='test|'+w,inProg=ui.exam&&ui.exam.w===w;
+    var parts=testParts(w),rec=state.tests.weeks['w'+w]||{scores:{},note:''},sc=testScore(w),day=addDays(START,p2c(testDay(w))),key='test|'+w,inProg=ui.exam&&ui.exam.w===w;
     var open=key in ui.open?ui.open[key]:w===Math.max(1,due);
     var statusPill=sc.scored?h('span',{class:'pill '+(rec.done?'good':'primary')},icon(rec.done?'check':'pencil'),sc.got+' of '+sc.max):h('span',{class:'pill'},w<=due?'Not taken yet':'Upcoming');
     var det=h('details',{class:'grp'+(rec.done?' complete':''),open:open,id:'test_'+w},h('summary',null,
-      h('span',{class:'tsum'},h('span',{text:'Week '+w+' test'+(w>=LIVE_FROM?', with a live mock':'')}),h('small',{text:fmt(day)})),statusPill,icon('chevron','chev')));
+      h('span',{class:'tsum'},h('span',{text:'Week '+w+' test'+(phaseOfWeek(w).id==='stack'?', full stack':w>=LIVE_FROM?', with a live mock':'')}),h('small',{text:fmt(day)})),statusPill,icon('chevron','chev')));
     det.addEventListener('toggle',function(){ui.open[key]=det.open;});
     var body=h('div',{class:'body'});
     var paperBtn=sc.scored?armed('btn ghost sm','New paper','Tap again: new questions, scores dropped',function(){newPaper(w);}):h('button',{type:'button',class:'btn ghost sm',onclick:function(){newPaper(w);}},icon('rotate'),'New paper');

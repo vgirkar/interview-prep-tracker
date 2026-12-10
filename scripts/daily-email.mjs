@@ -35,8 +35,12 @@ const a = planSrc.indexOf('/* ---------- plan ---------- */');
 const b = planSrc.indexOf('/* ---------- dates ---------- */');
 if (a < 0 || b < 0) throw new Error('Plan section not found in plan.js');
 const ctx = {};
-vm.runInNewContext(planSrc.slice(a, b) + '\nthis.out={TRACKS,LINKS,START,DAYS,SPLIT,HOURS_DAY};', ctx);
-const { TRACKS, LINKS, DAYS, SPLIT } = ctx.out;
+vm.runInNewContext(planSrc.slice(a, b) + '\nthis.out={TRACKS,LINKS,START,DAYS,SPLIT,SPLITS,PHASES,HOURS_DAY};', ctx);
+const { TRACKS, LINKS, DAYS, SPLIT, SPLITS, PHASES } = ctx.out;
+// A plan day belongs to one phase (interview prep, then the full stack roadmap) or to the break between them.
+const phaseOf = (day) => PHASES.find((p) => day >= p.from && day <= p.to) || null;
+const dayText = (day) => { const p = phaseOf(day); return p ? `${p.short} day ${day - p.from + 1} of ${p.to - p.from + 1}` : 'Break'; };
+const weekText = (day) => { const p = phaseOf(day), w = Math.floor(day / 7) + 1; return p ? `${p.short} week ${w - p.w0 + 1} of ${p.w1 - p.w0 + 1}` : 'A break between the two phases'; };
 const DEFAULT_HOURS = ctx.out.HOURS_DAY;
 const DEFAULT_START = isoOf(ctx.out.START.getFullYear(), ctx.out.START.getMonth() + 1, ctx.out.START.getDate());
 const OLD_STARTS = ['2026-12-05', '2026-12-07']; // earlier defaults: a profile still holding one follows the current default, as the site does
@@ -92,12 +96,12 @@ function buildFor(person, mode, todayIso) {
     const tickedToday = Object.values(person.done).some((d) => d === todayIso);
     const anyLog = (Number(logged.hours) || 0) > 0 || (Number(logged.dsa) || 0) > 0 || tickedToday;
     if (!count && anyLog) return null;
-    const subject = count ? `Reminder: ${count} ${count === 1 ? 'item' : 'items'} still open on day ${day + 1} of ${DAYS}` : `Log day ${day + 1} of ${DAYS} before you stop`;
+    const subject = count ? `Reminder: ${count} ${count === 1 ? 'item' : 'items'} still open on ${dayText(day).toLowerCase()}` : `Log ${dayText(day).toLowerCase()} before you stop`;
     const lead = count ? `<p>${count === 1 ? 'One item is' : count + ' items are'} still open for ${esc(dayLabel)}. Tick what you finished, then log your hours${person.hours ? ` (the goal is ${person.hours} a day)` : ''}.</p>` : `<p>Everything planned for ${esc(dayLabel)} is ticked. Log your hours so the day counts.</p>`;
     const list = groups.map(([t, items]) => items.map((it) => `<li>${esc(t.name)}: ${esc(it.full || it.t)}</li>`).join('')).join('');
     return { subject, html: wrap(`<h2 style="margin:0 0 8px">${first ? esc(first) + ', log' : 'Log'} ${esc(dayLabel)} before you stop</h2>${lead}${list ? `<ul>${list}</ul>` : ''}`) };
   }
-  const subject = `Day ${day + 1} of ${DAYS}: today’s prep plan, ${dayLabel}`;
+  const subject = `${dayText(day)}: today’s plan, ${dayLabel}`;
   const lists = groups.map(([t, items]) => `<h3 style="margin:20px 0 4px">${esc(t.name)}</h3><ul style="margin:0">${items.map((it) => {
     const extra = [];
     if (it.u) extra.push(link(it.u.includes('leetcode.com') ? 'Solve on LeetCode' : it.u.includes('takeuforward') ? 'Solve on TUF+' : 'Solve', it.u));
@@ -108,10 +112,11 @@ function buildFor(person, mode, todayIso) {
     const multi = it.d0 < it.d ? ` (day ${Math.min(it.d - it.d0 + 1, Math.max(1, day - it.d0 + 1))} of ${it.d - it.d0 + 1})` : '';
     return `<li>${esc(it.full || it.t)}${diff}${multi}${extra.length ? '<br><span style="font-size:13px">' + extra.join(', ') + '</span>' : ''}</li>`;
   }).join('')}</ul>`).join('');
-  const split = SPLIT.map((s) => `<li>${esc(s[0])}: ${esc(s[1])}</li>`).join('');
+  const ph = phaseOf(day);
+  const split = ((ph && SPLITS[ph.id]) || SPLIT).map((s) => `<li>${esc(s[0])}: ${esc(s[1])}</li>`).join('');
   const rest = pauses.length || hours !== DEFAULT_HOURS ? ` (${hours} hours a day${pauses.length ? `, ${pauses.length} rest ${pauses.length === 1 ? 'day' : 'days'}` : ''}, the plan ends ${esc(label(isoShift(person.start, total - 1)))})` : '';
   return { subject, html: wrap(`<h2 style="margin:0 0 4px">${first ? esc(first) + ', here is your plan' : 'Plan'} for ${esc(dayLabel)}</h2>
-<p style="margin:0;color:#5E6A84">Week ${Math.floor(day / 7) + 1}, day ${day + 1} of ${DAYS}${rest}. ${count} ${count === 1 ? 'item' : 'items'} today.</p>
+<p style="margin:0;color:#5E6A84">${weekText(day)}, ${dayText(day).toLowerCase()}${rest}. ${count} ${count === 1 ? 'item' : 'items'} today.</p>
 ${count ? lists : '<p>Nothing is left for today. A free day, or a chance to catch up.</p>'}
 <h3 style="margin:20px 0 4px">Your ${esc(person.hours)}-hour day</h3><ul style="margin:0">${split}</ul>`) };
 }
