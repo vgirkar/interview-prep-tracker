@@ -498,3 +498,32 @@ details.grp>.body>.appcard:first-child{margin-top:.25rem}
 .or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
 .tog{display:inline-flex;align-items:center;gap:.5rem;font-size:.9375rem;font-weight:600;cursor:pointer}
 .tog input{width:1.125rem;height:1.125rem;accent-color:var(--primary);cursor:pointer}
+
+/* ---------- review, drills, the data panel ---------- */
+.strip{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-top:1rem}
+.strip .txt{flex:1 1 14rem;font-size:.9375rem}
+.rrow{display:flex;align-items:center;gap:.6rem;padding:.65rem 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.rrow:first-of-type{border-top:0}
+.rtitle{flex:1 1 12rem;min-width:0;text-align:left;background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;line-height:1.35}
+.rtitle:hover{color:var(--primary-ink)}
+.rtitle b{display:block}
+.rtitle small{display:block;font-weight:500;color:var(--muted);font-size:.8125rem}
+.racts{display:inline-flex;gap:.4rem;align-items:center;margin-left:auto;flex-wrap:wrap}
+.drill{max-width:40rem}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-right:2.5rem}
+.eyebrow2{font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.dclock{font-family:var(--display);font-weight:800;font-size:1.125rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.dclock.over{color:var(--bad)}
+.dq{font-family:var(--display);font-weight:700;font-size:clamp(1.25rem,2.6vw,1.5rem);line-height:1.25;letter-spacing:-.01em;margin:.25rem 0 0}
+.dlist{display:grid;gap:.4rem;margin-top:.75rem;font-size:.875rem}
+.drow{display:flex;align-items:center;gap:.6rem;padding:.5rem .7rem;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);flex-wrap:wrap}
+.drow>span:not(.pill):not(.dwhen){flex:1 1 10rem;min-width:0}
+.drow b{display:block;font-size:.875rem}
+.drow small{display:block;color:var(--muted);font-size:.75rem}
+.dwhen{flex:none;color:var(--faint);font-size:.75rem;font-variant-numeric:tabular-nums;min-width:8.5rem}
+.sheet .row .dlist span{font-size:.8125rem;color:var(--muted)}
+.toast .tact{margin-left:auto;background:var(--warn-fill);color:#1a1200;border:0;border-radius:8px;padding:.3rem .65rem;font:600 .8125rem var(--body);cursor:pointer;flex:none}
+.toast .tact:hover{filter:brightness(1.08)}
+.ftimer.watch .ring .pr{stroke:var(--good);animation:pulse 2s ease infinite}
+button[data-arm]{outline:2px solid var(--bad);outline-offset:2px}
+.foot .link{margin-left:.75rem}

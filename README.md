@@ -2,7 +2,7 @@
 
 A single-page tracker for a four-month interview prep plan (14 December to 21 April, 18 weeks and three days): DSA, system design, LLD and machine coding, behavioural, applications, AI rounds, and cloud and infrastructure (Docker, Kubernetes, AWS and GCP).
 
-Open `index.html`, or deploy the folder to any static host. There is no build step and nothing to install. Progress is saved in the browser on each device, and can be exported and restored as a JSON backup from Settings. With a Firebase project configured (see `docs/CLOUD_SETUP.md`), people sign in with Google or an email link and their progress syncs across devices, live.
+Open `index.html`, or deploy the folder to any static host. There is no build step and nothing to install. Progress is saved in the browser’s local database (IndexedDB, with localStorage as the fallback) on each device, with a journal of what you did and a restore point at the start of every day; it can be exported and restored as a JSON backup, reset in whole or in part, or erased, all from Settings. Served over HTTPS it installs as an app and works offline. With a Firebase project configured (see `docs/CLOUD_SETUP.md`), people sign in with Google or an email link and their progress syncs across devices, live.
 
 ## Files
 
@@ -10,7 +10,9 @@ Open `index.html`, or deploy the folder to any static host. There is no build st
 - `app.css`: styles, including light and dark themes.
 - `plan.js`: the plan itself: tracks, items, dates and links, including every problem of Striver’s A2Z sheet (455 problems with a practice link and, where one exists, a video), the Hello Interview design breakdowns and key technologies, and the awesome-low-level-design problem list. Edit this file to change the plan.
 - `questions.js`: question banks keyed by item: weekly test prompts, high-level and low-level design prompts, and Outcome School’s AI engineering question bank (Apache 2.0) with answer links.
-- `app.js`: the app: the Today dashboard, track pages, applications board, weekly tests, search and commands, focus timer, backups, and the sync layer with device-to-account merging.
+- `app.js`: the app: the Today dashboard, track pages, applications board, weekly tests, the review page (spaced reviews, drills, timed solving, weak spots), search and commands, focus timer and stopwatch, the data panel with restore points and resets, backups, and the sync layer with device-to-account merging.
+- `db.js`: the local database on IndexedDB: documents, the journal and restore points.
+- `sw.js`, `manifest.webmanifest` and `icons/`: the offline copy and the home-screen install.
 - `cloud.js` and `firebase-config.js`: optional accounts and sync on Firebase Auth and Firestore. `firestore.rules` gives each user access to their own data only. `npm run emulators` runs it all locally.
 - `scripts/daily-email.mjs`: builds and sends the morning plan and the evening reminder, per signed-in person from Firestore or to one inbox (`MAIL_TO`, or the sending Gmail account), run twice a day by the GitHub Actions workflow in `.github/workflows/daily-email.yml`.
 
@@ -21,6 +23,9 @@ Open `index.html`, or deploy the folder to any static host. There is no build st
 - Tracks: every item with its date, learning links, notes, saved links, a revise flag and, where there is one, a question list to expand. Filter by today, this week, not done or to revise, or search.
 - Applications: a board you can drag cards across, or a list. Status, next step and weekly target.
 - Weekly tests: timed parts with questions drawn from that week, scored 0 to 5, with a score trend.
+- Review: anything marked with Revise comes back on a schedule (two days, then five, twelve and thirty; Got it moves it on, Still shaky brings it back tomorrow, four passes graduate it). Drill 10 questions pulls random questions from everything covered so far, weighted towards shaky items, with a three-minute clock and a rating per question. Time it on a problem starts a stopwatch that stops when the problem is ticked, so every solve has its minutes against a target of 20, 35 or 50. Weak spots ranks sections by shaky answers, slow solves, fresh revise marks and low weekly test scores, each with a drill of its own.
+- Local database: Settings opens it. What is stored, restore points (one at the start of every day, one before any reset, import or restore, and any you save), a reset of everything or just ticks, the log, tests or applications, each with an undo, and an erase. Recent activity lists the last things you did.
+- Install: on a phone or desktop, the browser’s install option (or Share, then Add to Home Screen on iPhone) puts it on the home screen, full screen and offline.
 - Settings: plan start date and hours a day per person, theme, backups, sign in and out, daily emails. The plan is written for six hours a day; fewer hours stretch it over more days and more hours shorten it, and every date, goal and email follows.
 - Rest days: if a day is not possible, press Rest day on it (or "Can’t practise today" in the hero). Nothing is planned for that day, everything after it moves one day later, and the plan ends a day later. Undo it the same way. With accounts set up, the daily emails come from each person's own plan, rest days included.
 - Press Ctrl K or Cmd K anywhere to jump to a section, search items or run an action such as logging a problem or starting a focus session.

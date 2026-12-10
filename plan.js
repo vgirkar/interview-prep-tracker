@@ -143,7 +143,7 @@ G('More designs, from Hello Interview',[I('s40','Yelp',2),I('s41','Local deliver
  G('Practice',[I('k50','Revision: Docker and Kubernetes, answered aloud',16),I('k51','Revision: AWS and GCP, answered aloud',17),I('k52','Cloud mock interview',18),I('k53','Final: service map and stories, aloud',19)])
 ]}
 ];
-var TABS=[['today','Today'],['dsa','DSA'],['system-design','System design'],['lld','LLD and machine coding'],['behavioural','Behavioural'],['applications','Applications'],['ai','AI rounds'],['cloud','Cloud and infrastructure'],['weekly-test','Weekly tests']];
+var TABS=[['today','Today'],['dsa','DSA'],['system-design','System design'],['lld','LLD and machine coding'],['behavioural','Behavioural'],['applications','Applications'],['ai','AI rounds'],['cloud','Cloud and infrastructure'],['weekly-test','Weekly tests'],['review','Review']];
 var STATUSES=['Applied','Recruiter call','Online test','Interviewing','Offer','Rejected','No reply'];
 var CLOSED={'Offer':1,'Rejected':1,'No reply':1};
 var APP_WEEKLY=5;

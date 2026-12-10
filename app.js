@@ -31,7 +31,7 @@ function p2cEnd(d){var f=factor();return withRest(Math.max(Math.floor(d*f+1e-9),
 function toggleRest(c){
   var P=pauses().slice(),i=P.indexOf(c);
   if(i>=0)P.splice(i,1);else P.push(c);
-  P.sort(function(a,b){return a-b;});state.log.pauses=P;save('log');render();
+  P.sort(function(a,b){return a-b;});state.log.pauses=P;jr('rest',(i>=0?'Rest day removed: ':'Rest day: ')+fmtShort(addDays(START,c)));save('log');render();
   var end=fmtShort(addDays(START,totalDays()-1));
   toast(i>=0?'Rest day removed. The plan now ends '+end+'.':'Rest day on '+fmtShort(addDays(START,c))+'. Everything after it moves a day later, so the plan ends '+end+'.','moon');
 }
@@ -42,13 +42,17 @@ var LS='prep-tracker-v1';
 var DEFAULT_START=dkey(START),DEFAULT_HOURS=HOURS_DAY;
 // Earlier default start dates. A saved profile that still holds one of these never had a custom start, so it follows the current default.
 var OLD_STARTS=['2026-12-05','2026-12-07'];
-var state={checks:{done:{},revise:{},notes:{},links:{}},log:{days:{},total:474,badges:{},pauses:[]},apps:{list:[]},custom:{items:[]},tests:{weeks:{}},profile:{start:DEFAULT_START,hours:DEFAULT_HOURS,name:'',email:''},mail:{email:'',tz:'',morning:false,evening:false,sent:{}}};
+var state={checks:{done:{},revise:{},notes:{},links:{},time:{},shaky:{}},log:{days:{},total:474,badges:{},pauses:[],drills:{sessions:0,asked:0,ok:0},reviews:{ok:0,shaky:0}},apps:{list:[]},custom:{items:[]},tests:{weeks:{}},profile:{start:DEFAULT_START,hours:DEFAULT_HOURS,name:'',email:''},mail:{email:'',tz:'',morning:false,evening:false,sent:{}}};
 var DOCS=['checks','log','apps','custom','tests','profile','mail'];
 function clone(x){return JSON.parse(JSON.stringify(x));}
+function normNums(o){var out={},k;if(o&&typeof o==='object')for(k in o){var v=Math.round(Number(o[k]));if(v>0)out[k]=v;}return out;}
+function normCounts(o,keys){var out={};o=o&&typeof o==='object'?o:{};keys.forEach(function(k){out[k]=Math.max(0,Math.round(Number(o[k]))||0);});return out;}
+// A revise entry is {due:'YYYY-MM-DD',n:passes}. Older copies stored true: those become due today.
+function normRevise(o){var out={},k,t=dkey(now());if(o&&typeof o==='object')for(k in o){var v=o[k];if(!v)continue;if(typeof v!=='object')v={};out[k]={due:/^\d{4}-\d{2}-\d{2}$/.test(v.due||'')?v.due:t,n:Math.max(0,Math.round(Number(v.n))||0)};}return out;}
 function norm(name,d){
   d=d&&typeof d==='object'?d:{};
-  if(name==='checks')return {done:d.done||{},revise:d.revise||{},notes:d.notes||{},links:d.links||{}};
-  if(name==='log')return {days:d.days||{},total:Number(d.total)>0?Number(d.total):474,badges:d.badges||{},pauses:Array.isArray(d.pauses)?d.pauses.filter(function(x){return Number.isInteger(x)&&x>=0;}):[]};
+  if(name==='checks')return {done:d.done||{},revise:normRevise(d.revise),notes:d.notes||{},links:d.links||{},time:normNums(d.time),shaky:normNums(d.shaky)};
+  if(name==='log')return {days:d.days||{},total:Number(d.total)>0?Number(d.total):474,badges:d.badges||{},pauses:Array.isArray(d.pauses)?d.pauses.filter(function(x){return Number.isInteger(x)&&x>=0;}):[],drills:normCounts(d.drills,['sessions','asked','ok']),reviews:normCounts(d.reviews,['ok','shaky'])};
   if(name==='apps')return {list:Array.isArray(d.list)?d.list:[]};
   if(name==='tests')return {weeks:d.weeks||{}};
   if(name==='profile')return {start:/^\d{4}-\d{2}-\d{2}$/.test(d.start||'')&&OLD_STARTS.indexOf(d.start)<0?d.start:DEFAULT_START,hours:Number(d.hours)>=1&&Number(d.hours)<=16?Number(d.hours):DEFAULT_HOURS,name:typeof d.name==='string'?d.name.slice(0,80):'',email:typeof d.email==='string'?d.email.slice(0,120):''};
@@ -64,16 +68,42 @@ function applyProfile(){
 }
 function hasContent(name){
   var s=state[name];
-  if(name==='checks')return Object.keys(s.done).length+Object.keys(s.revise).length+Object.keys(s.notes).length+Object.keys(s.links).length>0;
-  if(name==='log')return Object.keys(s.days).length>0||s.total!==474||s.pauses.length>0;
+  if(name==='checks')return Object.keys(s.done).length+Object.keys(s.revise).length+Object.keys(s.notes).length+Object.keys(s.links).length+Object.keys(s.time).length+Object.keys(s.shaky).length>0;
+  if(name==='log')return Object.keys(s.days).length>0||s.total!==474||s.pauses.length>0||s.drills.asked>0||s.reviews.ok+s.reviews.shaky>0;
   if(name==='apps')return s.list.length>0;
   if(name==='tests')return Object.keys(s.weeks).length>0;
   if(name==='profile')return s.start!==DEFAULT_START||s.hours!==DEFAULT_HOURS||!!s.name||!!s.email;
   if(name==='mail')return s.morning||s.evening;
   return s.items.length>0;
 }
-function loadLocal(){try{var r=localStorage.getItem(LS);if(r){var o=JSON.parse(r);DOCS.forEach(function(n){state[n]=norm(n,o[n]);});}}catch(e){}}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
+function fromLocal(){try{var r=localStorage.getItem(LS);return r?JSON.parse(r):null;}catch(e){return null;}}
+function setDocs(o){DOCS.forEach(function(n){state[n]=norm(n,o&&o[n]);});}
+var dbOn=false,lastSaved=0,recent=[];
+/* The database is the copy that counts. localStorage is written as well on every save, so a browser without IndexedDB
+   still keeps progress, and a copy from before the database existed is moved in once. */
+function loadState(){
+  var p=DB.ok?DB.loadDocs():Promise.reject(new Error('off'));
+  return p.then(function(docs){
+    dbOn=true;var ls=fromLocal();
+    if(!Object.keys(docs).length&&ls){setDocs(ls);return DB.putDocs(clone(state)).then(function(){jr('import','Moved your progress into the local database');});}
+    setDocs(docs);
+  },function(){dbOn=false;setDocs(fromLocal());});
+}
+function saveLocal(name){
+  try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}
+  lastSaved=Date.now();
+  if(!dbOn)return;
+  (name?DB.putDoc(name,clone(state[name])):DB.putDocs(clone(state))).catch(function(){dbOn=false;setSync('Database write failed. Kept in browser storage.',true);});
+}
+// The journal: one line per thing you did, kept in the database and shown in the data panel.
+function jr(kind,text){var e={ts:Date.now(),kind:kind,text:text};recent.unshift(e);if(recent.length>60)recent.length=60;if(dbOn)DB.log(e).catch(function(){});}
+function summary(){var hrs=0,k;for(k in state.log.days)hrs+=Number(state.log.days[k].hours)||0;return {ticks:Object.keys(state.checks.done).length,hours:Math.round(hrs*2)/2,apps:state.apps.list.length,tests:testsDone()};}
+function takeSnapshot(reason){if(!dbOn)return Promise.resolve(false);return DB.snapshot(reason,clone(state),summary()).then(function(){return true;},function(){return false;});}
+// One restore point a day, taken on the first open of the day, once there is something to keep.
+function dailySnapshot(){
+  if(!dbOn||!DOCS.some(hasContent))return;
+  DB.snapshots().then(function(list){var t=dkey(now());if(list.some(function(x){return dkey(new Date(x.ts))===t;}))return;takeSnapshot('Start of the day');}).catch(function(){});
+}
 
 var store=null,loaded=false,dirty={},busy={},timers={},failed=false,cloudState='off',account=null,watchers=[];
 var SYNCED_KEY='prep-synced-uid',DIRTY_KEY='prep-dirty';
@@ -90,7 +120,7 @@ function pendingDocs(){try{var r=JSON.parse(localStorage.getItem(DIRTY_KEY)||'[]
 function markPending(name,on){try{var l=pendingDocs(),i=l.indexOf(name);if(on&&i<0)l.push(name);if(!on&&i>=0)l.splice(i,1);localStorage.setItem(DIRTY_KEY,JSON.stringify(l));}catch(e){}}
 function save(name){
   ui.acted=true;
-  saveLocal();
+  saveLocal(name);
   if(cloudState==='in')markPending(name,true);
   if(!store)return;
   dirty[name]=true;refreshSync();
@@ -114,13 +144,16 @@ function flush(name,retried){
 function mergeDoc(name,r,l){
   var o,k;
   if(name==='checks'){
-    o={done:{},revise:Object.assign({},r.revise,l.revise),notes:Object.assign({},r.notes,l.notes),links:Object.assign({},r.links,l.links)};
+    o={done:{},revise:Object.assign({},r.revise,l.revise),notes:Object.assign({},r.notes,l.notes),links:Object.assign({},r.links,l.links),time:{},shaky:{}};
     for(k in r.done)o.done[k]=r.done[k];
     for(k in l.done)o.done[k]=o.done[k]&&o.done[k]<l.done[k]?o.done[k]:l.done[k];
+    ['time','shaky'].forEach(function(f){for(k in r[f])o[f][k]=r[f][k];for(k in l[f])o[f][k]=Math.max(o[f][k]||0,l[f][k]);});
     return o;
   }
   if(name==='log'){
-    o={days:{},total:l.total,badges:Object.assign({},l.badges,r.badges),pauses:[]};
+    o={days:{},total:l.total,badges:Object.assign({},l.badges,r.badges),pauses:[],drills:{},reviews:{}};
+    ['sessions','asked','ok'].forEach(function(f){o.drills[f]=Math.max(r.drills[f]||0,l.drills[f]||0);});
+    ['ok','shaky'].forEach(function(f){o.reviews[f]=Math.max(r.reviews[f]||0,l.reviews[f]||0);});
     for(k in r.days)o.days[k]=Object.assign({},r.days[k]);
     for(k in l.days){var a=o.days[k]||{},b=l.days[k];o.days[k]={dsa:Math.max(Number(a.dsa)||0,Number(b.dsa)||0),hours:Math.max(Number(a.hours)||0,Number(b.hours)||0)};}
     var ps={};(r.pauses||[]).concat(l.pauses||[]).forEach(function(x){ps[x]=1;});
@@ -255,10 +288,14 @@ var ICONS={
   sparkle:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
   user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/>',
-  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  stopwatch:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M12 2v2"/>'
 };
 function icon(n,cls){var s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','ic'+(cls?' '+cls:''));s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[n]||'';return s;}
-var META={today:{icon:'calendar'},dsa:{icon:'code',col:'var(--c-dsa)'},'system-design':{icon:'server',col:'var(--c-sd)'},lld:{icon:'cube',col:'var(--c-lld)'},behavioural:{icon:'chat',col:'var(--c-beh)'},applications:{icon:'briefcase',col:'var(--c-apps)'},ai:{icon:'sparkles',col:'var(--c-ai)'},cloud:{icon:'cloud',col:'var(--c-cloud)'},'weekly-test':{icon:'clipboard',col:'var(--c-test)'}};
+var META={today:{icon:'calendar'},dsa:{icon:'code',col:'var(--c-dsa)'},'system-design':{icon:'server',col:'var(--c-sd)'},lld:{icon:'cube',col:'var(--c-lld)'},behavioural:{icon:'chat',col:'var(--c-beh)'},applications:{icon:'briefcase',col:'var(--c-apps)'},ai:{icon:'sparkles',col:'var(--c-ai)'},cloud:{icon:'cloud',col:'var(--c-cloud)'},'weekly-test':{icon:'clipboard',col:'var(--c-test)'},review:{icon:'rotate'}};
 function tcol(id){return (META[id]&&META[id].col)||'var(--primary)';}
 function allItems(track){
   var out=[];track.groups.forEach(function(g){g.items.forEach(function(it){out.push(it);});});
@@ -266,8 +303,15 @@ function allItems(track){
   return out;
 }
 function counts(track){var a=allItems(track),d=0;a.forEach(function(it){if(state.checks.done[it.id])d++;});return {done:d,total:a.length};}
-var PROBLEMS=[],PROB_IDS={},SEC_BY_ID={};
-TRACKS.forEach(function(t){t.groups.forEach(function(g){g.items.forEach(function(it){if(it.p){PROBLEMS.push(it);PROB_IDS[it.id]=true;}});});});
+var PROBLEMS=[],PROB_IDS={},SEC_BY_ID={},BY_ID={};
+TRACKS.forEach(function(t){t.groups.forEach(function(g){g.items.forEach(function(it){BY_ID[it.id]={it:it,t:t,g:g};if(it.p){PROBLEMS.push(it);PROB_IDS[it.id]=true;}});});});
+function find(id){
+  if(BY_ID[id])return BY_ID[id];
+  var c=state.custom.items.filter(function(x){return x.id===id;})[0];
+  if(!c)return null;
+  var t=TRACKS.filter(function(x){return x.id===c.track;})[0];
+  return t?{it:{id:c.id,t:c.title,w:0,custom:true},t:t,g:{name:'Your additions',items:[]}}:null;
+}
 SECTIONS.forEach(function(sc){SEC_BY_ID[sc.id]=sc;});
 var PROB_TOTAL=PROBLEMS.length;
 function problemsDone(){var n=0,id;for(id in state.checks.done)if(PROB_IDS[id])n++;return n;}
@@ -296,8 +340,14 @@ function streak(act){
 function appsThisWeek(cw){return state.apps.list.filter(function(a){var n=dayIndex(new Date(a.date+'T00:00:00'));return n>=(cw-1)*7&&n<cw*7;}).length;}
 function tickedOn(k){var n=0,id;for(id in state.checks.done)if(state.checks.done[id]===k&&!PROB_IDS[id])n++;return n;}
 function setDone(id,on,el){
-  var r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null;
-  if(on){state.checks.done[id]=dkey(now());ui.pop=id;}else delete state.checks.done[id];
+  var r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null,f=find(id),name=f?f.it.t:id;
+  if(on){state.checks.done[id]=dkey(now());ui.pop=id;}else{delete state.checks.done[id];delete state.checks.time[id];}
+  if(on&&ui.watch&&ui.watch.id===id){
+    var mins=Math.max(1,Math.round((Date.now()-ui.watch.start)/60000)),tg=f?target(f.it):0;
+    state.checks.time[id]=mins;stopWatch(true);
+    toast('Solved in '+mins+' min'+(tg&&mins>tg?', over the '+tg+'-minute target':''),'stopwatch');jr('time',name+': '+mins+' min');
+  }
+  jr(on?'tick':'untick',(on?'Ticked: ':'Unticked: ')+name);
   save('checks');render();
   if(!on)return;
   var x=r?r.left+r.width/2:window.innerWidth/2,y=r?r.top+r.height/2:window.innerHeight/2,grp=null;
@@ -310,6 +360,7 @@ function logDay(sk,field,v,quiet){
   var o=state.log.days[sk]||{},was=Number(o[field])||0,goal=field==='dsa'?DAY_DSA:HOURS_DAY,base=field==='dsa'?problemsDoneOn(sk):0;
   v=Math.max(0,v);was+=base;
   o[field]=v;if(!(Number(o.dsa)>0)&&!(Number(o.hours)>0))delete state.log.days[sk];else state.log.days[sk]=o;
+  jr('log','Logged '+(field==='dsa'?v+(v===1?' problem':' problems'):v+' h')+' for '+fmtShort(new Date(sk+'T00:00:00')));
   save('log');render();
   if(!quiet&&was<goal&&v+base>=goal){toast(field==='dsa'?'Daily DSA goal hit: '+goal+' problems':'Full '+goal+'-hour day logged','zap');confetti(window.innerWidth/2,window.innerHeight/3,50);}
 }
@@ -330,9 +381,12 @@ var REDUCED=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: re
 var DAY_DSA=4,DAY_ITEMS=3,XP_PER=750,ringPrev={},barPrev={},numPrev={};
 var LEVELS=['Warming up','Finding rhythm','Consistent','Sharp','Dangerous','Interview ready','Closing offers','Unstoppable'];
 var toastBox=document.getElementById('toasts');
-function toast(text,ic){
-  var t=h('div',{class:'toast'},icon(ic||'check'),h('span',{text:text}));toastBox.appendChild(t);
-  setTimeout(function(){t.className='toast out';setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},350);},3400);
+function toast(text,ic,action){
+  var t=h('div',{class:'toast'},icon(ic||'check'),h('span',{text:text}));
+  function out(){t.className='toast out';setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},350);}
+  if(action)t.appendChild(h('button',{type:'button',class:'tact',text:action.label,onclick:function(){out();action.run();}}));
+  toastBox.appendChild(t);
+  setTimeout(out,action?9000:3400);
 }
 function confetti(x,y,n){
   if(REDUCED||!document.body.animate)return;
@@ -345,7 +399,7 @@ function confetti(x,y,n){
     an.onfinish=function(){if(p.parentNode)p.parentNode.removeChild(p);};
   })(i);}
 }
-function xp(){var pd=problemsDone(),od=Object.keys(state.checks.done).length-pd,x=pd*5+od*10+state.apps.list.length*8+testsDone()*40,k;for(k in state.log.days)x+=(Number(state.log.days[k].dsa)||0)*5+Math.round((Number(state.log.days[k].hours)||0)*2);return x;}
+function xp(){var pd=problemsDone(),od=Object.keys(state.checks.done).length-pd,x=pd*5+od*10+state.apps.list.length*8+testsDone()*40+state.log.drills.asked*3+state.log.reviews.ok*4,k;for(k in state.log.days)x+=(Number(state.log.days[k].dsa)||0)*5+Math.round((Number(state.log.days[k].hours)||0)*2);return x;}
 function level(){var x=xp(),n=Math.floor(x/XP_PER);return {n:n+1,name:LEVELS[Math.min(n,LEVELS.length-1)],into:x%XP_PER,xp:x};}
 function badges(){
   var act=activity(),st=streak(act),sv=solved(),dn=Object.keys(state.checks.done),apps=state.apps.list,k,six=false;
@@ -353,6 +407,7 @@ function badges(){
   function has(list){return dn.some(function(id){return list.indexOf(id)>=0;});}
   var MOCKS=['s30','s31','s32','s33','s34','b31','b32','dr_3'],ROUNDS=['m01','m02','m03','m04','m05','m06','m07','m08','m09','m10','m11','m12','m13','m14'];
   var intv=apps.filter(function(a){return a.status==='Interviewing'||a.status==='Offer';}).length,off=apps.filter(function(a){return a.status==='Offer';}).length;
+  var dr=state.log.drills,timed=Object.keys(state.checks.time).length,rvOk=state.log.reviews.ok;
   return [
     ['first','🌱','First tick','Complete any item',dn.length>=1,[Math.min(1,dn.length),1]],
     ['streak3','🔥','3-day streak','Log three days in a row',st>=3,[st,3]],
@@ -366,6 +421,10 @@ function badges(){
     ['round','⌨️','First timed round','Finish a machine coding round',has(ROUNDS),null],
     ['mock','🎤','First mock','Finish any mock interview',has(MOCKS),null],
     ['test1','📝','First weekly test','Score every part of a weekly test',testsDone()>=1,null],
+    ['drill1','🎯','First drill','Finish a question drill',dr.sessions>=1,null],
+    ['drill100','🧪','100 questions','Drill a hundred questions',dr.asked>=100,[dr.asked,100]],
+    ['timed10','⏲️','Ten timed solves','Time ten problems from start to tick',timed>=10,[timed,10]],
+    ['rev25','🔁','25 reviews','Pass 25 spaced reviews',rvOk>=25,[rvOk,25]],
     ['app1','📨','First application','Add an application',apps.length>=1,[Math.min(1,apps.length),1]],
     ['app10','📬','10 applications','Add ten applications',apps.length>=10,[apps.length,10]],
     ['intv','🤝','Interview stage','Move an application to Interviewing',intv>0,null],
@@ -425,25 +484,45 @@ var ft=document.getElementById('ftimer'),ftRefs=null,tick=null;
 function clockText(ms){var s=Math.max(0,Math.round(ms/1000));return Math.floor(s/60)+':'+pad(s%60);}
 function startTimer(key,mins,label,o){
   o=o||{};
+  if(ui.watch)stopWatch(true);
   ui.timer={key:key,end:Date.now()+mins*60000,total:mins*60000,label:label,focus:!!o.focus,hours:o.hours||0};
   if(!tick)tick=setInterval(tickTimer,1000);
   ftRefs=null;renderTimer();render();
 }
-function stopTimer(){ui.timer=null;clearInterval(tick);tick=null;renderTimer();render();}
+function stopTimer(){ui.timer=null;if(!ui.watch){clearInterval(tick);tick=null;}ftRefs=null;renderTimer();render();}
 function startFocus(mins){startTimer('focus',mins,'Focus session, '+mins+' minutes',{focus:true,hours:mins/60});toast('Focus session started. Phone away.','timer');}
+/* The stopwatch: Time it on a problem, tick the problem when it is solved and the minutes are kept with it.
+   It survives a reload, and only one problem is timed at a time. */
+var WATCH_KEY='prep-watch';
+function target(it){return it&&it.p?({E:20,M:35,H:50})[it.diff]||0:0;}
+function startWatch(it){
+  if(ui.timer)stopTimer();
+  ui.watch={id:it.id,label:it.t,start:Date.now()};
+  try{localStorage.setItem(WATCH_KEY,JSON.stringify(ui.watch));}catch(e){}
+  if(!tick)tick=setInterval(tickTimer,1000);
+  ftRefs=null;renderTimer();render();toast('Timing '+it.t+'. Tick it when it is solved.','stopwatch');
+}
+function stopWatch(quiet){ui.watch=null;try{localStorage.removeItem(WATCH_KEY);}catch(e){}if(!ui.timer){clearInterval(tick);tick=null;}ftRefs=null;renderTimer();if(!quiet)render();}
+function loadWatch(){try{var w=JSON.parse(localStorage.getItem(WATCH_KEY)||'null');if(w&&w.id&&w.start&&find(w.id)&&!state.checks.done[w.id]){ui.watch=w;if(!tick)tick=setInterval(tickTimer,1000);renderTimer();}else localStorage.removeItem(WATCH_KEY);}catch(e){}}
 function tickTimer(){
-  if(!ui.timer)return stopTimer();
-  var left=ui.timer.end-Date.now();renderTimer();
-  if(left<=0){
-    var t=ui.timer;ui.timer=null;clearInterval(tick);tick=null;renderTimer();
-    if(t.focus){var k=dkey(now()),d=state.log.days[k]||{},add=Math.round(t.hours*2)/2;logDay(k,'hours',(Number(d.hours)||0)+add,true);toast('Focus session done. Logged '+add+' h for today.','zap');confetti(window.innerWidth/2,window.innerHeight/3,40);}
-    else toast('Time is up: '+t.label,'timer');
-    render();
+  if(ui.timer){
+    var left=ui.timer.end-Date.now();renderTimer();
+    if(left<=0){
+      var t=ui.timer;ui.timer=null;if(!ui.watch){clearInterval(tick);tick=null;}ftRefs=null;renderTimer();
+      if(t.focus){var k=dkey(now()),d=state.log.days[k]||{},add=Math.round(t.hours*2)/2;logDay(k,'hours',(Number(d.hours)||0)+add,true);toast('Focus session done. Logged '+add+' h for today.','zap');confetti(window.innerWidth/2,window.innerHeight/3,40);}
+      else toast('Time is up: '+t.label,'timer');
+      render();
+    }
+    return;
   }
+  if(ui.watch){renderTimer();return;}
+  clearInterval(tick);tick=null;renderTimer();
 }
 function renderTimer(){
-  if(!ui.timer){ft.classList.remove('on');ft.textContent='';ftRefs=null;return;}
-  var t=ui.timer,left=Math.max(0,t.end-Date.now()),p=Math.min(1,1-left/t.total);
+  if(!ui.timer&&!ui.watch){ft.classList.remove('on');ft.classList.remove('watch');ft.textContent='';ftRefs=null;return;}
+  var t,left,p;
+  if(ui.timer){t=ui.timer;left=Math.max(0,t.end-Date.now());p=Math.min(1,1-left/t.total);ft.classList.remove('watch');}
+  else{t={label:'Timing: '+ui.watch.label,stop:function(){stopWatch();toast('Stopped without a time','stopwatch');}};left=Date.now()-ui.watch.start;p=1;ft.classList.add('watch');}
   if(!ftRefs){
     ft.textContent='';
     var R=42,C=2*Math.PI*R,svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('aria-hidden','true');
@@ -453,7 +532,7 @@ function renderTimer(){
     svg.appendChild(tr);svg.appendChild(pr);
     var b=h('b',{class:'num'}),s=h('span',{text:t.label});
     ft.appendChild(h('div',{class:'ring'},svg));ft.appendChild(h('div',{class:'txt'},b,s));
-    ft.appendChild(h('button',{type:'button',class:'ibtn','aria-label':'Stop timer',onclick:stopTimer},icon('x')));
+    ft.appendChild(h('button',{type:'button',class:'ibtn','aria-label':'Stop timer',onclick:t.stop||stopTimer},icon('x')));
     ftRefs={pr:pr,b:b,C:C};ft.classList.add('on');
   }
   ftRefs.pr.style.strokeDashoffset=String(ftRefs.C*(1-p));ftRefs.b.textContent=clockText(left);
@@ -461,13 +540,14 @@ function renderTimer(){
 
 /* ---------- views ---------- */
 var view=document.getElementById('view'),tabsEl=document.getElementById('tabs'),navEl=document.getElementById('nav'),dayprogEl=document.getElementById('dayprog');
-var ui={qOpen:{},pop:null,acted:false,lastRoute:null,lastLevel:0,calShown:false,filter:{},q:{},open:{},selDay:null,showLate:false,noteOpen:{},linkOpen:{},linkErr:null,confirm:null,appErr:'',appView:null,timer:null,overlay:null,pal:null,hl:null,refocus:null,scrolled:false};
+var ui={qOpen:{},pop:null,acted:false,lastRoute:null,lastLevel:0,calShown:false,filter:{},q:{},open:{},selDay:null,showLate:false,noteOpen:{},linkOpen:{},linkErr:null,confirm:null,appErr:'',appView:null,timer:null,watch:null,overlay:null,pal:null,hl:null,refocus:null,scrolled:false,drill:null,drillScope:'all',resetScope:'all',install:null,installed:false};
 function route(){var r=location.hash.replace('#','').split('?')[0];return TABS.some(function(t){return t[0]===r;})?r:'today';}
 function navCount(id){
   var t=TRACKS.filter(function(x){return x.id===id;})[0];
   if(t){var c=counts(t);return c.done+'/'+c.total;}
   if(id==='applications')return state.apps.list.length?String(state.apps.list.length):'';
   if(id==='weekly-test'){var n=testsDone();return n?n+'/'+WEEKS:'';}
+  if(id==='review'){var d=dueItems().length;return d?String(d):'';}
   return '';
 }
 function navLink(t,r,mobile){
@@ -503,6 +583,7 @@ function render(){
   if(r==='today')nodes=viewToday();
   else if(r==='applications')nodes=viewApps();
   else if(r==='weekly-test')nodes=viewTests();
+  else if(r==='review')nodes=viewReview();
   else nodes=viewTrack(TRACKS.filter(function(t){return t.id===r;})[0]);
   view.textContent='';nodes.forEach(function(n,i){if(n&&n.style)n.style.setProperty('--i',i);app(view,n);});
   Array.prototype.forEach.call(view.querySelectorAll('.bar i,.track i,.mini i,.chart .col i'),function(el,i){
@@ -544,10 +625,12 @@ function groupDetails(key,name,done,total,children,o){
   return det;
 }
 function itemRow(it,track,cw,showTrack,sfx){
-  var done=!!state.checks.done[it.id],rev=!!state.checks.revise[it.id],note=state.checks.notes[it.id]||'',cid='c_'+it.id+(sfx||'');
+  var done=!!state.checks.done[it.id],rv=revOf(it.id),rev=!!rv,note=state.checks.notes[it.id]||'',cid='c_'+it.id+(sfx||''),mins=state.checks.time[it.id]||0,tg=target(it),shaky=state.checks.shaky[it.id]||0,timing=!!(ui.watch&&ui.watch.id===it.id);
   var meta=h('div',{class:'meta'});
   if(showTrack)meta.appendChild(h('span',{class:'pill tr',style:'--col:'+tcol(track.id)},h('i',{class:'dot',style:'--col:'+tcol(track.id)+';width:.5rem;height:.5rem'}),track.name));
   if(it.p)meta.appendChild(h('span',{class:'pill d'+it.diff,text:it.diff==='E'?'Easy':it.diff==='M'?'Medium':it.diff==='H'?'Hard':'Problem'}));
+  if(mins)meta.appendChild(h('span',{class:'pill '+(tg&&mins>tg?'late':'good'),title:tg?'Target '+tg+' minutes':null},icon('stopwatch'),mins+' min'));
+  if(shaky)meta.appendChild(h('span',{class:'pill late'},'Shaky in drills ×'+shaky));
   if(it.w){
     var c0=p2c(it.d0),c1=p2cEnd(it.d);
     if(!done&&isLate(it,curIdx())&&dayIndex(now())>=0)meta.appendChild(h('span',{class:'pill late'},icon('flame'),'Was due '+fmt(addDays(START,c1))));
@@ -565,8 +648,8 @@ function itemRow(it,track,cw,showTrack,sfx){
   }
   if(saved.indexOf('https://')===0)meta.appendChild(ext('Your link',saved));
   if(bank)meta.appendChild(h('button',{type:'button',class:'iact','aria-pressed':ui.qOpen[it.id]?'true':'false','aria-expanded':ui.qOpen[it.id]?'true':'false',onclick:function(){ui.qOpen[it.id]=!ui.qOpen[it.id];render();}},icon('list'),bank.length+(bank.length===1?' question':' questions')));
-  meta.appendChild(h('button',{type:'button',class:'iact','aria-pressed':rev?'true':'false',onclick:function(){
-    if(rev)delete state.checks.revise[it.id];else state.checks.revise[it.id]=true;save('checks');render();}},icon('bookmark'),rev?'To revise':'Revise'));
+  if(it.p&&!done)meta.appendChild(h('button',{type:'button',class:'iact'+(timing?' danger':''),'aria-pressed':timing?'true':'false',onclick:function(){if(timing)stopWatch();else startWatch(it);}},icon('stopwatch'),timing?'Stop timing':'Time it'));
+  meta.appendChild(h('button',{type:'button',class:'iact','aria-pressed':rev?'true':'false',title:rev?'Marked to revise, due '+dueText(rv.due)+'. Tap to unmark.':'Come back to this on a schedule: two days, then five, twelve and thirty.',onclick:function(){setRevise(it.id,!rev,it);}},icon('bookmark'),rev?'Review '+dueText(rv.due):'Revise'));
   meta.appendChild(h('button',{type:'button',class:'iact',onclick:function(){ui.noteOpen[it.id]=!ui.noteOpen[it.id];render();}},icon('pencil'),note?'Note':'Add note'));
   meta.appendChild(h('button',{type:'button',class:'iact',onclick:function(){ui.linkOpen[it.id]=!ui.linkOpen[it.id];render();}},icon('link'),saved?'Change link':'Save link'));
   if(it.custom)meta.appendChild(h('button',{type:'button',class:'iact danger',onclick:function(){
@@ -622,7 +705,7 @@ function viewToday(){
     ring('level',lv.into,XP_PER,{label:'Progress to the next level',main:'Lv '+lv.n,small:lv.into+' / '+XP_PER+' XP',noFull:true}),
     h('strong',{text:lv.name}),
     h('p',{class:'hint',text:(XP_PER-lv.into)+' XP to level '+(lv.n+1)+'. '+lv.xp+' XP earned in total.'}),
-    h('p',{class:'hint',text:'10 XP per item, 5 per DSA problem, 8 per application, 2 per hour and 40 per weekly test.'})),1);
+    h('p',{class:'hint',text:'10 XP per item, 5 per DSA problem, 8 per application, 2 per hour, 3 per drilled question, 4 per review passed and 40 per weekly test.'})),1);
 
   var heat=h('div',{class:'heat'+(ui.calShown?'':' intro')}),months=h('div',{class:'months','aria-hidden':'true'}),lastM=-1,active=0;
   var COLS=Math.ceil(T/7);months.style.gridTemplateColumns='repeat('+COLS+',minmax(0,1fr))';
@@ -681,6 +764,12 @@ function viewToday(){
     :h('section',{class:'card b-3'},h('div',{class:'card-h'},h('h2',{text:'Last '+rows.length+(rows.length===1?' day':' days')}),h('span',{class:'aside'},cnt('sumH',sumH,1),' h · ',cnt('sumP',sumP),sumP===1?' problem':' problems')),chart),5);
   out.push(bento);
 
+  var dueN=dueItems().length,queue=Object.keys(state.checks.revise).length;
+  out.push(h('div',{class:'card strip'},h('span',{class:'tic'},icon('rotate')),
+    h('span',{class:'txt'},dueN?dueN+(dueN===1?' item is':' items are')+' due for review today'+(queue>dueN?', '+queue+' in the queue.':'.'):queue?'Nothing due for review today. '+queue+(queue===1?' item is':' items are')+' in the queue.':'Mark anything with Revise and it comes back here on a schedule. Drills pull random questions from what you have covered.'),
+    h('a',{class:'btn soft sm',href:'#review'},icon('rotate'),dueN?'Review now':'Open review'),
+    h('button',{type:'button',class:'btn ghost sm',onclick:function(){startDrill(null);}},icon('zap'),'Drill 10 questions')));
+
   out.push(h('div',{class:'sec'},h('h2',{text:'Plan for '+fmt(sd)}),h('div',{class:'dayswitch'},
     h('button',{type:'button',class:'ibtn','aria-label':'Previous day',disabled:ui.selDay<=0,onclick:function(){ui.selDay--;render();}},icon('left')),
     ui.selDay!==ci?h('button',{type:'button',class:'btn ghost sm',text:idx<0?'First day':'Today',onclick:function(){ui.selDay=ci;render();}}):null,
@@ -727,7 +816,202 @@ function viewToday(){
       h('span',{style:'min-width:0;flex:1'},h('b',{text:b[2]}),got?'Earned'+(when?' '+fmtShort(new Date(when+'T00:00:00')):''):b[3],
         !got&&pr?h('span',{class:'mini',style:'--col:var(--warn-fill)'},h('i',{style:'width:'+Math.min(100,pr[0]/pr[1]*100)+'%'})):null)));});
   out.push(bg);
-  out.push(h('footer',{class:'foot'},h('span',{text:'Progress is saved on this device'+(store?' and to your account':'')+'. Back it up from Settings.'}),h('button',{type:'button',class:'link',text:'Open settings',onclick:openSettings})));
+  out.push(h('footer',{class:'foot'},h('span',{text:'Progress is saved in this browser’s local database'+(store?' and to your account':'')+', with a restore point every day.'}),h('button',{type:'button',class:'link',text:'Open the database',onclick:openData}),h('button',{type:'button',class:'link',text:'Settings',onclick:openSettings})));
+  return out;
+}
+
+/* ---------- review: spaced repetition, drills, timed solving, weak spots ---------- */
+var INTERVALS=[2,5,12,30];
+function revOf(id){return state.checks.revise[id]||null;}
+function dueText(due){var t=dkey(now());if(due<t)return 'overdue';if(due===t)return 'today';if(due===dkey(addDays(now(),1)))return 'tomorrow';return fmtShort(new Date(due+'T00:00:00'));}
+function setRevise(id,on,it){
+  if(on)state.checks.revise[id]={due:dkey(addDays(now(),INTERVALS[0])),n:0};else delete state.checks.revise[id];
+  jr('revise',(on?'Marked to revise: ':'Unmarked: ')+(it?it.t:id));save('checks');render();
+  if(on)toast('Back for review '+dueText(state.checks.revise[id].due),'bookmark');
+}
+function reviewed(id,ok,it){
+  var r=revOf(id)||{due:dkey(now()),n:0},name=it?it.t:id;
+  if(ok){
+    r.n++;state.log.reviews.ok++;
+    if(r.n>=INTERVALS.length){delete state.checks.revise[id];toast('Graduated: '+name,'trophy');confetti(window.innerWidth/2,window.innerHeight/3,30);}
+    else{r.due=dkey(addDays(now(),INTERVALS[r.n]));state.checks.revise[id]=r;toast('Back on '+fmtShort(addDays(now(),INTERVALS[r.n])),'rotate');}
+  }else{
+    r.n=0;r.due=dkey(addDays(now(),1));state.checks.revise[id]=r;state.checks.shaky[id]=(state.checks.shaky[id]||0)+1;state.log.reviews.shaky++;
+    toast('Tomorrow again: '+name,'bookmark');
+  }
+  jr('review',(ok?'Got it: ':'Still shaky: ')+name);save('checks');save('log');render();
+}
+function reviseList(){var out=[],id;for(id in state.checks.revise){var f=find(id);if(f)out.push({it:f.it,t:f.t,g:f.g,due:state.checks.revise[id].due,n:state.checks.revise[id].n});}out.sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:0;});return out;}
+function dueItems(){var t=dkey(now());return reviseList().filter(function(x){return x.due<=t;});}
+function reviewRow(x,withDue){
+  var it=x.it,t=x.t;
+  return h('div',{class:'rrow','data-id':it.id},
+    h('i',{class:'dot',style:'--col:'+tcol(t.id)}),
+    h('button',{type:'button',class:'rtitle',title:'Open in '+t.name,onclick:function(){jumpTo(t,x.g,it);}},it.full||it.t),
+    withDue?h('span',{class:'pill'+(x.due<dkey(now())?' late':''),text:x.due<dkey(now())?'Overdue':'Due '+dueText(x.due)}):null,
+    h('span',{class:'pill',text:x.n?x.n+(x.n===1?' pass':' passes'):'First review'}),
+    h('span',{class:'racts'},
+      h('button',{type:'button',class:'btn sm',onclick:function(){reviewed(it.id,true,it);}},icon('check'),'Got it'),
+      h('button',{type:'button',class:'btn ghost sm',onclick:function(){reviewed(it.id,false,it);}},icon('bookmark'),'Still shaky')));
+}
+/* Drills: ten random questions from what you have covered, weighted towards anything shaky or marked to revise.
+   Done problems come as approach questions, capped at three a drill unless the drill is DSA only. */
+var DRILL_N=10,DRILL_SECS=180,drillTick=null;
+function drillPool(scope){
+  var cw=curWeek(),pool=[];
+  function add(it,t,q,link){pool.push({it:it,t:t,q:q,link:link||'',w:1+(state.checks.shaky[it.id]||0)*2+(revOf(it.id)?1:0)});}
+  TRACKS.forEach(function(t){if(scope&&scope.track&&scope.track!==t.id)return;t.groups.forEach(function(g){g.items.forEach(function(it){
+    if(scope&&scope.ids&&!scope.ids[it.id])return;
+    var done=!!state.checks.done[it.id];
+    if(it.p){if(done)add(it,t,'Explain your approach to “'+it.t+'” and give its time and space complexity.');return;}
+    if(!done&&!(it.w&&it.w<=cw))return;
+    var bank=QBANK[it.id];if(!bank||!bank.length)return;
+    bank.forEach(function(x){add(it,t,Array.isArray(x)?x[0]:x,Array.isArray(x)?x[1]:'');});
+  });});});
+  return pool;
+}
+function weightedPick(pool,n){
+  var out=[],list=pool.slice();
+  while(out.length<n&&list.length){
+    var sum=0,i=0;list.forEach(function(e){sum+=e.w;});
+    var r=Math.random()*sum;
+    for(;i<list.length-1;i++){r-=list[i].w;if(r<=0)break;}
+    out.push(list[i]);list.splice(i,1);
+  }
+  return out;
+}
+function startDrill(scope){
+  var pool=drillPool(scope),dsa=pool.filter(function(e){return e.it.p;}),rest=pool.filter(function(e){return !e.it.p;}),list;
+  if(!pool.length){toast('Nothing to drill yet. Tick a few items first, or wait for week one.','info');return;}
+  function notIn(l){return function(e){return l.indexOf(e)<0;};}
+  if(scope&&scope.track==='dsa')list=weightedPick(dsa,DRILL_N);
+  else{
+    list=weightedPick(dsa,Math.min(3,dsa.length));
+    list=list.concat(weightedPick(rest,DRILL_N-list.length));
+    if(list.length<DRILL_N)list=list.concat(weightedPick(dsa.filter(notIn(list)),DRILL_N-list.length));
+  }
+  for(var i=list.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),tmp=list[i];list[i]=list[j];list[j]=tmp;}
+  if(ui.overlay)closeOverlay();
+  ui.drill={list:list,i:0,ok:0,shaky:0,skipped:0,scope:scope,label:scope&&scope.label||'Everything you have covered',shakyItems:[],qStart:Date.now(),finished:false};
+  ui.overlay='drill';drawDrill();
+  if(drillTick)clearInterval(drillTick);
+  drillTick=setInterval(function(){var el=document.getElementById('drillClock');if(el&&ui.drill){var left=DRILL_SECS*1000-(Date.now()-ui.drill.qStart);el.textContent=left>0?clockText(left):'Time';el.classList.toggle('over',left<=0);}},500);
+}
+function drawDrill(){
+  var d=ui.drill,n=d.list.length;overlay.textContent='';
+  var close=h('button',{type:'button',class:'ibtn close','aria-label':'Close',onclick:closeOverlay},icon('x'));
+  if(d.i>=n){
+    var answered=d.ok+d.shaky,dlg0=h('div',{class:'dialog sheet drill',role:'dialog','aria-label':'Drill finished'},close,
+      h('h2',{text:answered?d.ok+' of '+answered+' nailed':'Drill ended'}),
+      h('p',{class:'hint',style:'text-align:left;margin:0 0 .75rem',text:d.label+'. '+(d.shaky?d.shaky+(d.shaky===1?' question was':' questions were')+' shaky, so '+(d.shakyItems.length===1?'that item is':'those items are')+' back for review tomorrow.':answered?'Nothing shaky. Well drilled.':'Nothing answered this time.')+(d.skipped?' '+d.skipped+' skipped.':'')}),
+      d.shakyItems.length?h('div',{class:'dlist'},d.shakyItems.map(function(it){var f=find(it.id);return h('div',{class:'drow'},h('i',{class:'dot',style:'--col:'+tcol(f?f.t.id:'')}),h('span',{text:it.full||it.t}),h('span',{class:'pill late',text:'Tomorrow'}));})):null,
+      h('div',{class:'row',style:'border:0;padding:1rem 0 0;justify-content:flex-start'},
+        h('button',{type:'button',class:'btn',onclick:function(){startDrill(d.scope);}},icon('zap'),'Drill again'),
+        h('button',{type:'button',class:'btn ghost',text:'Done',onclick:closeOverlay})));
+    overlay.appendChild(dlg0);overlay.classList.add('on');return;
+  }
+  var e=d.list[d.i];
+  var dlg=h('div',{class:'dialog sheet drill',role:'dialog','aria-label':'Drill, question '+(d.i+1)+' of '+n},close,
+    h('div',{class:'dhead'},h('span',{class:'eyebrow2',text:'Question '+(d.i+1)+' of '+n}),h('span',{class:'dclock',id:'drillClock',text:clockText(DRILL_SECS*1000)})),
+    h('div',{class:'mini',style:'max-width:none;margin:.4rem 0 1rem'},h('i',{style:'width:'+(d.i/n*100)+'%'})),
+    h('div',{class:'meta',style:'margin:0 0 .6rem'},h('span',{class:'pill tr',style:'--col:'+tcol(e.t.id)},h('i',{class:'dot',style:'--col:'+tcol(e.t.id)+';width:.5rem;height:.5rem'}),e.t.name),h('span',{class:'pill',text:e.it.full||e.it.t})),
+    h('p',{class:'dq',text:e.q}),
+    h('p',{class:'hint',style:'text-align:left;margin:.5rem 0 0'},'Answer aloud in about three minutes, then rate yourself honestly. ',e.link?h('a',{class:'ilink',href:e.link,target:'_blank',rel:'noopener noreferrer'},'Check the answer',icon('ext')):null),
+    h('div',{class:'row',style:'border:0;padding:1rem 0 0;justify-content:flex-start'},
+      h('button',{type:'button',class:'btn',onclick:function(){drillAnswer('ok');}},icon('check'),'Nailed it'),
+      h('button',{type:'button',class:'btn ghost',onclick:function(){drillAnswer('shaky');}},icon('bookmark'),'Shaky'),
+      h('button',{type:'button',class:'link',text:'Skip',onclick:function(){drillAnswer('skip');}})),
+    h('div',{class:'pal-foot',style:'margin:1rem -1.25rem -1.25rem'},h('span',null,h('span',{class:'kbd',text:'1'}),' nailed it'),h('span',null,h('span',{class:'kbd',text:'2'}),' shaky'),h('span',null,h('span',{class:'kbd',text:'3'}),' skip'),h('span',null,h('span',{class:'kbd',text:'Esc'}),' end')));
+  overlay.appendChild(dlg);overlay.classList.add('on');
+}
+function drillAnswer(v){
+  var d=ui.drill;if(!d||d.i>=d.list.length)return;
+  var e=d.list[d.i];
+  if(v==='ok')d.ok++;
+  else if(v==='skip')d.skipped++;
+  else{
+    d.shaky++;if(d.shakyItems.indexOf(e.it)<0)d.shakyItems.push(e.it);
+    var r=revOf(e.it.id)||{n:0};r.n=0;r.due=dkey(addDays(now(),1));state.checks.revise[e.it.id]=r;state.checks.shaky[e.it.id]=(state.checks.shaky[e.it.id]||0)+1;
+  }
+  d.i++;d.qStart=Date.now();
+  if(d.i>=d.list.length)finishDrill();
+  drawDrill();
+}
+function finishDrill(){
+  var d=ui.drill;if(!d||d.finished)return;d.finished=true;
+  var answered=d.ok+d.shaky;
+  if(answered){state.log.drills.sessions++;state.log.drills.asked+=answered;state.log.drills.ok+=d.ok;jr('drill','Drill: '+d.ok+' of '+answered+' nailed'+(d.label!=='Everything you have covered'?', '+d.label:''));save('log');}
+  if(d.shaky)save('checks');
+  clearInterval(drillTick);drillTick=null;render();
+}
+/* Weak spots: every shaky drill answer, slow timed solve and fresh revise mark counts against its section. */
+function weakSpots(){
+  var groups={},order=[];
+  TRACKS.forEach(function(t){t.groups.forEach(function(g){g.items.forEach(function(it){
+    var sh=state.checks.shaky[it.id]||0,tm=state.checks.time[it.id]||0,tg=target(it),slow=!!(tm&&tg&&tm>tg),rv=revOf(it.id),sc=sh*3+(slow?2:0)+(rv&&rv.n===0?1:0);
+    if(!sc)return;
+    var key=it.p?'dsa|'+it.sec:t.id+'|'+g.name,name=it.p?(SEC_BY_ID[it.sec]?SEC_BY_ID[it.sec].t:it.secName||g.name):g.name;
+    if(!groups[key]){groups[key]={key:key,t:t,g:g,name:name,score:0,shaky:0,slow:0,rev:0,ids:{}};order.push(groups[key]);}
+    var o=groups[key];o.score+=sc;o.ids[it.id]=1;if(sh)o.shaky++;if(slow)o.slow++;if(rv)o.rev++;
+  });});});
+  order.sort(function(a,b){return b.score-a.score;});
+  return order;
+}
+function viewReview(){
+  var out=[],due=dueItems(),all=reviseList(),later=all.filter(function(x){return x.due>dkey(now());}),dr=state.log.drills,timed=[],k;
+  for(k in state.checks.time){var f=find(k);if(f)timed.push({it:f.it,t:f.t,g:f.g,mins:state.checks.time[k],tg:target(f.it)});}
+  out.push(h('div',{class:'page-head'},
+    h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic'},icon('rotate')),'Review'),
+      h('p',{class:'sub',text:'What you mark with Revise comes back on a schedule: two days, then five, twelve and thirty, and graduates after four passes. Drills pull random questions from everything you have covered. Time your problem solving and your weak spots show up here.'})),
+    h('div',{class:'tools'},h('button',{type:'button',class:'btn sm',onclick:function(){startDrill(ui.drillScope==='all'?null:{track:ui.drillScope,label:TRACKS.filter(function(t){return t.id===ui.drillScope;})[0].name});}},icon('zap'),'Drill 10 questions'))));
+  out.push(h('div',{class:'card'},h('div',{class:'kpis'},
+    kpi('rv_due',due.length,'Due for review',due.length?'warn':null),kpi('rv_queue',all.length,'In the queue'),
+    kpi('rv_asked',dr.asked,'Questions drilled',dr.asked?'good':null),kpi('rv_ok',dr.asked?Math.round(dr.ok/dr.asked*100)+'%':'–','Nailed in drills'),kpi('rv_timed',timed.length,'Timed solves')),
+    h('div',{class:'toolbar',style:'margin-bottom:0'},h('span',{class:'scorelab',text:'Drill from'}),seg([['all','Everything']].concat(TRACKS.map(function(t){return [t.id,t.id==='dsa'?'DSA':t.id==='system-design'?'Design':t.id==='lld'?'LLD':t.id==='ai'?'AI':t.id==='cloud'?'Cloud':t.name];})),ui.drillScope,function(v){ui.drillScope=v;render();},'Drill scope'))));
+
+  out.push(h('div',{class:'sec'},h('h2',{text:'Due for review'}),h('span',{class:'aside',text:due.length?'Got it moves it further out, Still shaky brings it back tomorrow':'Items come here when their date arrives'})));
+  var dueCard=h('div',{class:'card'});
+  if(due.length)due.forEach(function(x){dueCard.appendChild(reviewRow(x,true));});
+  else dueCard.appendChild(emptyState('rotate','Nothing due today',all.length?'The next one is due '+dueText(later[0].due)+'. Drill a few questions in the meantime.':'Tap Revise on any item or problem you want to come back to, and it lands here when its date arrives.'));
+  out.push(dueCard);
+
+  if(later.length){
+    out.push(h('div',{class:'sec'},h('h2',{text:'Coming up'}),h('span',{class:'aside',text:later.length+(later.length===1?' item':' items')+' scheduled'})));
+    var up=h('div',{class:'card'});
+    later.slice(0,12).forEach(function(x){up.appendChild(h('div',{class:'rrow'},h('i',{class:'dot',style:'--col:'+tcol(x.t.id)}),h('button',{type:'button',class:'rtitle',onclick:function(){jumpTo(x.t,x.g,x.it);}},x.it.full||x.it.t),h('span',{class:'pill',text:'Due '+dueText(x.due)}),h('span',{class:'pill',text:x.n?x.n+(x.n===1?' pass':' passes'):'First review'}),
+      h('span',{class:'racts'},h('button',{type:'button',class:'iact',onclick:function(){reviewed(x.it.id,true,x.it);}},icon('check'),'Review now'))));});
+    if(later.length>12)up.appendChild(h('p',{class:'hint',style:'text-align:left;margin:.75rem 0 0',text:'and '+(later.length-12)+' more.'}));
+    out.push(up);
+  }
+
+  var weak=weakSpots(),per={},w,wk=[];
+  for(w=1;w<=WEEKS;w++){var rec=state.tests.weeks['w'+w];if(rec&&rec.scores)for(k in rec.scores){per[k]=per[k]||[0,0];per[k][0]+=rec.scores[k];per[k][1]++;}}
+  for(k in per){var av=per[k][0]/per[k][1];if(PART_NAMES[k]&&av<3.5)wk.push([PART_NAMES[k],av]);}
+  out.push(h('div',{class:'sec'},h('h2',{text:'Weak spots'}),h('span',{class:'aside',text:'Shaky drill answers, slow solves and fresh revise marks, by section'})));
+  var wc=h('div',{class:'card'});
+  if(!weak.length&&!wk.length)wc.appendChild(emptyState('target','Nothing stands out yet','Drill some questions, time a few problems and score your weekly tests. The sections that need work will show up here.'));
+  weak.slice(0,6).forEach(function(o){
+    var bits=[];if(o.shaky)bits.push(o.shaky+' shaky in drills');if(o.slow)bits.push(o.slow+(o.slow===1?' slow solve':' slow solves'));if(o.rev)bits.push(o.rev+' to revise');
+    wc.appendChild(h('div',{class:'rrow'},h('i',{class:'dot',style:'--col:'+tcol(o.t.id)}),h('span',{class:'rtitle',style:'cursor:default'},h('b',{text:o.name}),h('small',{text:o.t.name+' · '+bits.join(' · ')})),
+      h('span',{class:'racts'},h('button',{type:'button',class:'btn sm',onclick:function(){startDrill({label:o.name,ids:o.ids});}},icon('zap'),'Drill these'),
+        h('button',{type:'button',class:'btn ghost sm',onclick:function(){ui.filter[o.t.id]='all';ui.q[o.t.id]='';ui.open[o.t.id+'|'+o.g.name]=true;location.hash=o.t.id;}},'Open'))));
+  });
+  wk.forEach(function(x){wc.appendChild(h('div',{class:'rrow'},h('i',{class:'dot',style:'--col:'+tcol('weekly-test')}),h('span',{class:'rtitle',style:'cursor:default'},h('b',{text:x[0]}),h('small',{text:'Weekly tests average '+x[1].toFixed(1)+' of 5'})),h('span',{class:'racts'},h('a',{class:'btn ghost sm',href:'#weekly-test',text:'Open tests'}))));});
+  out.push(wc);
+
+  out.push(h('div',{class:'sec'},h('h2',{text:'Timed solving'}),h('span',{class:'aside',text:'Targets: easy 20, medium 35, hard 50 minutes'})));
+  var tc=h('div',{class:'card'});
+  if(!timed.length)tc.appendChild(emptyState('stopwatch','No timed solves yet','Tap Time it on a problem before you start and tick it when it is solved. The minutes are kept with the problem, and slow ones count as weak spots.'));
+  else{
+    var byD={E:[0,0],M:[0,0],H:[0,0]};timed.forEach(function(x){var d=byD[x.it.diff];if(d){d[0]+=x.mins;d[1]++;}});
+    tc.appendChild(h('div',{class:'kpis'},[['E','Easy',20],['M','Medium',35],['H','Hard',50]].map(function(x){var d=byD[x[0]],av=d[1]?Math.round(d[0]/d[1]):0;return kpi('tm_'+x[0],d[1]?av+' min':'–',x[1]+(d[1]?', average of '+d[1]:', no solves yet'),d[1]?(av<=x[2]?'good':'warn'):null);})));
+    timed.sort(function(a,b){return (b.mins-(b.tg||0))-(a.mins-(a.tg||0));});
+    var slow=timed.filter(function(x){return x.tg&&x.mins>x.tg;});
+    tc.appendChild(h('div',{class:'grpname',style:'margin-top:1rem',text:slow.length?'Over the target':'Slowest solves'}));
+    (slow.length?slow:timed).slice(0,8).forEach(function(x){tc.appendChild(h('div',{class:'rrow'},h('i',{class:'dot',style:'--col:'+tcol('dsa')}),h('button',{type:'button',class:'rtitle',onclick:function(){jumpTo(x.t,x.g,x.it);}},x.it.t),h('span',{class:'pill d'+x.it.diff,text:x.it.diff==='E'?'Easy':x.it.diff==='M'?'Medium':'Hard'}),h('span',{class:'pill '+(x.tg&&x.mins>x.tg?'late':'good')},icon('stopwatch'),x.mins+' min'),
+      h('span',{class:'racts'},revOf(x.it.id)?h('span',{class:'pill',text:'Review '+dueText(revOf(x.it.id).due)}):h('button',{type:'button',class:'iact',onclick:function(){setRevise(x.it.id,true,x.it);}},icon('bookmark'),'Revise'))));});
+  }
+  out.push(tc);
   return out;
 }
 
@@ -784,7 +1068,7 @@ function viewTrack(t){
     q?'No matches':f==='revise'?'Nothing marked to revise':f==='today'?'Nothing planned today':f==='week'?'Nothing planned this week':f==='todo'?'Everything is ticked':'No items yet',
     q?'Try a shorter search, or clear the filter.':f==='revise'?'Use Revise on any item you want to come back to.':f==='today'?'Nothing in this track is planned for today.':f==='week'?'Nothing in this track is planned for this week.':f==='todo'?'Every item in this track is done.':'Add your own item below.')));
   var inp=h('input',{class:'input',type:'text',placeholder:'Add your own item to '+t.name,'aria-label':'New item for '+t.name,maxlength:'140'});
-  function add(){var v=inp.value.trim();if(!v)return inp.focus();state.custom.items.push({id:'x'+Date.now().toString(36),track:t.id,title:v});save('custom');toast('Added to '+t.name,'plus');render();}
+  function add(){var v=inp.value.trim();if(!v)return inp.focus();state.custom.items.push({id:'x'+Date.now().toString(36),track:t.id,title:v});jr('custom','Added: '+v);save('custom');toast('Added to '+t.name,'plus');render();}
   inp.addEventListener('keydown',function(e){if(e.key==='Enter')add();});
   out.push(h('div',{class:'card',style:'margin-top:1rem'},h('div',{class:'addrow'},inp,h('button',{type:'button',class:'btn',onclick:add},icon('plus'),'Add item'))));
   return out;
@@ -807,7 +1091,7 @@ function viewApps(){
     if(!company){ui.appErr='Add a company name to save this application.';render();return;}
     ui.appErr='';
     state.apps.list.push({id:'a'+Date.now().toString(36),company:company,role:fr.value.trim(),kind:fk.value,source:fs.value,date:fd.value||dkey(now()),status:'Applied',note:''});
-    toast('Application added: '+company,'briefcase');confetti(window.innerWidth/2,window.innerHeight/3,24);
+    toast('Application added: '+company,'briefcase');confetti(window.innerWidth/2,window.innerHeight/3,24);jr('app','Application: '+company);
     save('apps');render();
   }
   fc.addEventListener('keydown',function(e){if(e.key==='Enter')addApp();});
@@ -819,7 +1103,7 @@ function viewApps(){
     ui.appErr?h('p',{class:'err',role:'alert',text:ui.appErr}):null));
   out.push(h('div',{class:'sec'},h('h2',{text:'Pipeline'}),h('span',{class:'aside',text:mode==='board'?'Drag cards between columns':'Newest first'})));
   if(!list.length){out.push(h('div',{class:'card'},emptyState('inbox','No applications yet','Add the first one above, and start with people who can refer you.')));return out;}
-  function statusSel(a){var st=sel(STATUSES,a.status);st.setAttribute('aria-label','Status for '+a.company);st.addEventListener('change',function(){a.status=st.value;save('apps');render();});return st;}
+  function statusSel(a){var st=sel(STATUSES,a.status);st.setAttribute('aria-label','Status for '+a.company);st.addEventListener('change',function(){a.status=st.value;jr('app',a.company+': '+a.status);save('apps');render();});return st;}
   function removeBtn(a){return h('button',{type:'button',class:'iact danger',onclick:function(){
     if(ui.confirm!==a.id){ui.confirm=a.id;render();setTimeout(function(){if(ui.confirm===a.id){ui.confirm=null;render();}},4000);return;}
     ui.confirm=null;state.apps.list=state.apps.list.filter(function(x){return x.id!==a.id;});save('apps');render();}},icon('trash'),ui.confirm===a.id?'Tap again to remove':'Remove');}
@@ -833,7 +1117,7 @@ function viewApps(){
       col.addEventListener('dragover',function(e){e.preventDefault();e.dataTransfer.dropEffect='move';col.classList.add('over');});
       col.addEventListener('dragleave',function(e){if(!col.contains(e.relatedTarget))col.classList.remove('over');});
       col.addEventListener('drop',function(e){e.preventDefault();col.classList.remove('over');var id=e.dataTransfer.getData('text/plain'),a=list.filter(function(x){return x.id===id;})[0];
-        if(a&&a.status!==s){a.status=s;save('apps');render();toast(a.company+' moved to '+s,'briefcase');if(s==='Offer')confetti(window.innerWidth/2,window.innerHeight/3,70);}});
+        if(a&&a.status!==s){a.status=s;jr('app',a.company+': '+s);save('apps');render();toast(a.company+' moved to '+s,'briefcase');if(s==='Offer')confetti(window.innerWidth/2,window.innerHeight/3,70);}});
       sorted.filter(function(a){return a.status===s;}).forEach(function(a){
         var note=noteIn(a),card=h('article',{class:'kcard',draggable:'true'},
           h('strong',null,icon('grip','grip'),h('span',{text:a.company})),h('div',{class:'sub',text:subline(a)}),note,h('div',{class:'foot'},statusSel(a),removeBtn(a)));
@@ -885,7 +1169,7 @@ function setScore(w,parts,k,v){
   rec.scores[k]=v;
   if(!was&&parts.every(function(p){return rec.scores[p.k]!=null;}))rec.done=dkey(now());
   state.tests.weeks[key]=rec;save('tests');render();
-  if(!was&&rec.done){var sc=testScore(w);toast('Week '+w+' test complete: '+sc.got+' of '+sc.max,'trophy');confetti(window.innerWidth/2,window.innerHeight/3,60);}
+  if(!was&&rec.done){var sc=testScore(w);jr('test','Week '+w+' test: '+sc.got+' of '+sc.max);toast('Week '+w+' test complete: '+sc.got+' of '+sc.max,'trophy');confetti(window.innerWidth/2,window.innerHeight/3,60);}
 }
 function scoreCtl(val,onPick,label){
   var s=h('div',{class:'score',role:'group','aria-label':label});
@@ -942,7 +1226,7 @@ function viewTests(){
 
 /* ---------- overlays: command palette and settings ---------- */
 var overlay=document.getElementById('overlay');
-function closeOverlay(){overlay.classList.remove('on');overlay.textContent='';ui.overlay=null;ui.pal=null;}
+function closeOverlay(){if(ui.overlay==='drill'&&ui.drill){finishDrill();ui.drill=null;}overlay.classList.remove('on');overlay.textContent='';ui.overlay=null;ui.pal=null;}
 overlay.addEventListener('click',function(e){if(e.target===overlay)closeOverlay();});
 function openPalette(){
   ui.overlay='palette';ui.pal={q:'',sel:0};overlay.textContent='';
@@ -965,6 +1249,10 @@ function palItems(q){
     {icon:'moon',label:isRest(curIdx())?'Undo today’s rest day':'Mark today as a rest day',run:function(){toggleRest(curIdx());}},
     {icon:'moon',label:'Switch theme',run:cycleTheme},
     cloudState==='out'?{icon:'user',label:'Sign in to sync across devices',run:openSignIn}:cloudState==='in'?{icon:'logout',label:'Sign out',run:signOutCloud}:null,
+    {icon:'zap',label:'Drill 10 questions',run:function(){startDrill(null);}},
+    {icon:'rotate',label:'Open the review queue',run:function(){location.hash='review';}},
+    {icon:'database',label:'Local database: restore points and reset',run:openData},
+    {icon:'history',label:'Save a restore point now',run:function(){takeSnapshot('Saved by you').then(function(ok){toast(ok?'Restore point saved':'No database here, so nothing saved','history');});}},
     {icon:'download',label:'Export a backup',run:exportBackup},
     {icon:'sliders',label:'Open settings',run:openSettings}
   ].filter(function(a){return a&&(!q||a.label.toLowerCase().indexOf(q)>=0);}).map(function(a){a.sec='Actions';a.sub='';return a;});
@@ -1001,9 +1289,89 @@ function exportBackup(){
 function importBackup(file){
   var r=new FileReader();
   r.onload=function(){try{var o=JSON.parse(r.result),d=o&&o.data&&typeof o.data==='object'?o.data:o;if(!d||!DOCS.some(function(n){return d[n];}))throw 0;
-    DOCS.forEach(function(n){state[n]=norm(n,d[n]);save(n);});applyProfile();closeOverlay();render();toast('Backup restored','upload');}catch(e){toast('That file is not a tracker backup','x');}};
+    takeSnapshot('Before restoring a backup').then(function(){DOCS.forEach(function(n){state[n]=norm(n,d[n]);save(n);});applyProfile();ui.selDay=null;jr('import','Restored a backup file');closeOverlay();render();toast('Backup restored','upload');});}catch(e){toast('That file is not a tracker backup','x');}};
   r.readAsText(file);
 }
+/* ---------- the data panel: what is stored, restore points, a scoped reset ---------- */
+var SCOPES=[['all','Everything'],['ticks','Ticks and reviews'],['log','Hours and problems'],['tests','Tests'],['apps','Applications']];
+function scopeName(s){return (SCOPES.filter(function(x){return x[0]===s;})[0]||SCOPES[0])[1];}
+function armed(cls,label,again,run){
+  var b=h('button',{type:'button',class:cls,text:label,onclick:function(){
+    if(b.getAttribute('data-arm')){b.removeAttribute('data-arm');b.textContent=label;run();return;}
+    b.setAttribute('data-arm','1');b.textContent=again;setTimeout(function(){if(b.getAttribute('data-arm')){b.removeAttribute('data-arm');b.textContent=label;}},4000);}});
+  return b;
+}
+function restoreDocs(docs,done){DOCS.forEach(function(n){state[n]=norm(n,docs[n]);save(n);});applyProfile();ui.selDay=null;numPrev={};ringPrev={};render();if(done)done();}
+function resetScope(scope){
+  var before=clone(state);
+  function go(){
+    if(scope==='all')DOCS.forEach(function(n){state[n]=norm(n,null);});
+    else if(scope==='ticks'){state.checks.done={};state.checks.revise={};state.checks.time={};state.checks.shaky={};}
+    else if(scope==='log'){var fresh=norm('log',null);state.log.days={};state.log.badges={};state.log.drills=fresh.drills;state.log.reviews=fresh.reviews;}
+    else if(scope==='tests')state.tests.weeks={};
+    else if(scope==='apps')state.apps.list=[];
+    if(ui.watch)stopWatch(true);
+    DOCS.forEach(function(n){save(n);});applyProfile();ui.selDay=null;numPrev={};ringPrev={};closeOverlay();render();
+    jr('reset','Reset: '+scopeName(scope).toLowerCase());
+    toast(scopeName(scope)+' cleared','rotate',{label:'Undo',run:function(){restoreDocs(before,function(){jr('restore','Undid the reset');toast('Back to how it was','history');});}});
+  }
+  takeSnapshot('Before reset').then(go,go);
+}
+function restorePoint(snap){
+  var before=clone(state);
+  takeSnapshot('Before going back').then(function(){
+    restoreDocs(snap.data||{},function(){jr('restore','Went back to: '+snap.reason+', '+when(snap.ts));closeOverlay();
+      toast('Back to '+when(snap.ts),'history',{label:'Undo',run:function(){restoreDocs(before,function(){jr('restore','Undid going back');toast('Back to how it was','history');});}});});
+  });
+}
+function when(ts){return new Date(ts).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
+function openData(){
+  ui.overlay='data';overlay.textContent='';
+  var size=Math.round(JSON.stringify(state).length/102.4)/10;
+  var stat=h('span',{text:dbOn?'IndexedDB, loading…':'IndexedDB is not available in this browser, so progress is kept in localStorage. Restore points and the journal need the database.'});
+  var snaps=h('div',{class:'dlist'}),acts=h('div',{class:'dlist'});
+  var scopeSeg=seg(SCOPES,ui.resetScope,function(v){ui.resetScope=v;openData();},'What to reset');
+  var resetBtn=armed('btn danger sm','Reset','Tap again to reset',function(){resetScope(ui.resetScope);});
+  var eraseBtn=armed('btn danger sm','Erase','Tap again to erase everything',function(){
+    var fin=function(){try{localStorage.removeItem(LS);localStorage.removeItem(DIRTY_KEY);localStorage.removeItem(WATCH_KEY);}catch(e){}recent=[];setDocs(null);applyProfile();ui.selDay=null;ui.watch=null;numPrev={};ringPrev={};closeOverlay();renderTimer();render();toast('The local database is empty','trash');};
+    (dbOn?DB.wipe():Promise.resolve()).then(fin,fin);
+  });
+  var dlg=h('div',{class:'dialog sheet',role:'dialog','aria-label':'Local database'},
+    h('button',{type:'button',class:'ibtn close','aria-label':'Close',onclick:closeOverlay},icon('x')),
+    h('h2',{text:'Local database'}),
+    h('p',{class:'sub',style:'color:var(--muted);margin:0 0 .5rem;font-size:.9375rem',text:'Everything you tick, log and score is stored in this browser, with a journal of what you did and a restore point at the start of every day. Nothing leaves this device unless you sign in.'}),
+    h('div',{class:'row'},h('div',null,h('b',{text:'Storage'}),stat,h('span',{style:'display:block',text:'Your progress is '+size+' KB'+(lastSaved?', last saved '+new Date(lastSaved).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'')+'.'})),
+      h('button',{type:'button',class:'btn ghost sm',onclick:exportBackup},icon('download'),'Export')),
+    h('div',{class:'row',style:'display:block'},h('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap'},h('div',null,h('b',{text:'Restore points'}),h('span',{text:'Go back to how things were. Going back makes a restore point too, so it can be undone.'})),
+      h('button',{type:'button',class:'btn ghost sm',disabled:!dbOn,onclick:function(){takeSnapshot('Saved by you').then(function(ok){if(ok){jr('snapshot','Saved a restore point');toast('Restore point saved','history');openData();}});}},icon('history'),'Save one now')),snaps),
+    h('div',{class:'row',style:'display:block'},h('div',null,h('b',{text:'Reset'}),h('span',{text:ui.resetScope==='all'?'Clears every tick, log, application, score and setting. A restore point is taken first, and the toast has an undo.':ui.resetScope==='ticks'?'Clears ticks, timed solves, review marks and drill history on items. Notes, links and the log stay.':ui.resetScope==='log'?'Clears hours, problems logged by hand, badges and drill counts. Ticks stay.':ui.resetScope==='tests'?'Clears every weekly test score and note.':'Clears the application pipeline.'})),
+      h('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:.6rem'},scopeSeg,resetBtn)),
+    h('div',{class:'row'},h('div',null,h('b',{text:'Erase the database'}),h('span',{text:'Deletes your progress, the journal and every restore point from this browser. This one has no undo, so export a backup first.'})),eraseBtn),
+    h('div',{class:'row',style:'display:block'},h('b',{text:'Recent activity'}),acts));
+  overlay.appendChild(dlg);overlay.classList.add('on');
+  function drawActs(list){acts.textContent='';if(!list.length){acts.appendChild(h('span',{text:'Nothing yet. Ticks, logs, reviews and drills show up here.'}));return;}
+    list.slice(0,15).forEach(function(e){acts.appendChild(h('div',{class:'drow'},h('span',{class:'dwhen',text:when(e.ts)}),h('span',{text:e.text})));});}
+  drawActs(recent);
+  if(!dbOn)return;
+  DB.counts().then(function(c){stat.textContent='IndexedDB: '+c.docs+' documents, '+c.journal+' journal '+(c.journal===1?'entry':'entries')+', '+c.snapshots+' restore '+(c.snapshots===1?'point':'points')+'.';},function(){stat.textContent='IndexedDB, but it could not be read just now.';});
+  DB.snapshots().then(function(list){
+    snaps.textContent='';
+    if(!list.length){snaps.appendChild(h('span',{text:'None yet. The first one is taken at the start of the next day you open the app with progress to keep.'}));return;}
+    list.slice(0,10).forEach(function(sn){var sm=sn.summary||{};
+      snaps.appendChild(h('div',{class:'drow'},h('span',{class:'dwhen',text:when(sn.ts)}),h('span',null,h('b',{text:sn.reason}),h('small',{text:[sm.ticks!=null?sm.ticks+' ticks':'',sm.hours!=null?sm.hours+' h':'',sm.apps?sm.apps+' applications':'',sm.tests?sm.tests+' tests':''].filter(Boolean).join(' · ')})),
+        armed('btn ghost sm','Restore','Tap again to restore',function(){DB.getSnapshot(sn.id).then(function(full){if(full)restorePoint(full);else toast('That restore point is gone','x');},function(){toast('Could not read that restore point','x');});})));});
+    if(list.length>10)snaps.appendChild(h('span',{text:'and '+(list.length-10)+' older, kept for forty in all.'}));
+  },function(){snaps.appendChild(h('span',{text:'Could not read the restore points.'}));});
+}
+/* ---------- install as an app ---------- */
+var swReg=null;
+function registerSw(){
+  if(!('serviceWorker' in navigator)||location.protocol!=='https:'||!document.querySelector('link[rel="manifest"]'))return;
+  navigator.serviceWorker.register('sw.js').then(function(r){swReg=r;}).catch(function(){});
+}
+function standalone(){try{return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}catch(e){return false;}}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ui.install=e;if(ui.overlay==='settings')openSettings();});
+window.addEventListener('appinstalled',function(){ui.install=null;ui.installed=true;toast('Installed. Open it from your home screen or dock.','check');if(ui.overlay==='settings')openSettings();});
 function openSignIn(){
   if(!window.cloud)return;
   ui.overlay='signin';overlay.textContent='';
@@ -1032,12 +1400,10 @@ function mailToggle(key,label){
 function openSettings(){
   ui.overlay='settings';overlay.textContent='';
   var file=h('input',{type:'file',accept:'application/json,.json',class:'vh',id:'importFile',onchange:function(e){if(e.target.files[0])importBackup(e.target.files[0]);}});
-  var clearBtn=h('button',{type:'button',class:'btn danger sm',text:'Clear all progress',onclick:function(){
-    if(ui.confirm!=='reset'){ui.confirm='reset';clearBtn.textContent='Tap again to clear everything';setTimeout(function(){if(ui.confirm==='reset'){ui.confirm=null;clearBtn.textContent='Clear all progress';}},4000);return;}
-    ui.confirm=null;DOCS.forEach(function(n){state[n]=norm(n,null);save(n);});applyProfile();numPrev={};ringPrev={};closeOverlay();render();toast('Everything cleared','rotate');}});
+  var installText=standalone()||ui.installed?'Installed. It opens full screen and works offline.':ui.install?'Put it on your home screen or dock. It opens full screen and works offline.':/iPhone|iPad/.test(navigator.userAgent)?'In Safari, tap Share, then Add to Home Screen. It then opens full screen and works offline.':'Use your browser’s install option, in the address bar or its menu, to put it on your home screen or dock. It then works offline.';
   var dlg=h('div',{class:'dialog sheet',role:'dialog','aria-label':'Settings'},
     h('button',{type:'button',class:'ibtn close','aria-label':'Close',onclick:closeOverlay},icon('x')),
-    h('h2',{text:'Settings'}),h('p',{class:'sub',style:'color:var(--muted);margin:0 0 .5rem;font-size:.9375rem',text:'Theme, backups and a reset. Progress lives in this browser'+(store?' and in your account':'')+'.'}),
+    h('h2',{text:'Settings'}),h('p',{class:'sub',style:'color:var(--muted);margin:0 0 .5rem;font-size:.9375rem',text:'Theme, backups, the local database and a reset. Progress lives in this browser'+(store?' and in your account':'')+'.'}),
     cloudState!=='off'?h('div',{class:'row'},h('div',null,h('b',{text:account?'Signed in as '+(account.email||account.name):'Not signed in'}),h('span',{text:account?'Progress is saved to your account and synced to your other devices.':'Sign in to keep your progress across devices.'})),
       account?h('button',{type:'button',class:'btn ghost sm',onclick:function(){closeOverlay();signOutCloud();}},icon('logout'),'Sign out'):h('button',{type:'button',class:'btn sm',onclick:function(){closeOverlay();openSignIn();}},icon('user'),'Sign in')):null,
     h('div',{class:'row'},h('div',null,h('b',{text:'Plan start date'}),h('span',{text:'The plan counts from this day. Changing it moves every date.'})),
@@ -1049,7 +1415,8 @@ function openSettings(){
     h('div',{class:'row'},h('div',null,h('b',{text:'Theme'}),h('span',{text:'Follow your system, or pick one.'})),seg([['system','System'],['light','Light'],['dark','Dark']],getTheme(),function(v){applyTheme(v);openSettings();},'Theme')),
     h('div',{class:'row'},h('div',null,h('b',{text:'Back up your progress'}),h('span',{text:'Download a JSON file with every tick, log, application and test score.'})),h('button',{type:'button',class:'btn ghost sm',onclick:exportBackup},icon('download'),'Export')),
     h('div',{class:'row'},h('div',null,h('b',{text:'Restore a backup'}),h('span',{text:'Replaces what is on this device with the file you pick.'})),h('label',{class:'btn ghost sm',for:'importFile',style:'cursor:pointer'},icon('upload'),'Import',file)),
-    h('div',{class:'row'},h('div',null,h('b',{text:'Start over'}),h('span',{text:'Removes every tick, log, application and score on this device.'})),clearBtn),
+    h('div',{class:'row'},h('div',null,h('b',{text:'Local database and reset'}),h('span',{text:'What is stored here, restore points to go back to, and a reset of everything or just one part.'})),h('button',{type:'button',class:'btn ghost sm',onclick:openData},icon('database'),'Open')),
+    location.protocol==='https:'?h('div',{class:'row'},h('div',null,h('b',{text:'Install as an app'}),h('span',{text:installText})),ui.install&&!ui.installed&&!standalone()?h('button',{type:'button',class:'btn sm',onclick:function(){var p=ui.install;ui.install=null;closeOverlay();p.prompt();}},icon('download'),'Install'):null):null,
     h('div',{class:'row'},h('div',null,h('b',{text:'Keyboard'}),h('span',null,h('span',{class:'kbd',text:'⌘K'}),' or ',h('span',{class:'kbd',text:'Ctrl K'}),' opens search and commands. ',h('span',{class:'kbd',text:'Esc'}),' closes it.'))));
   overlay.appendChild(dlg);overlay.classList.add('on');
 }
@@ -1063,12 +1430,14 @@ document.addEventListener('keydown',function(e){
   if((e.metaKey||e.ctrlKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();if(ui.overlay==='palette')closeOverlay();else openPalette();return;}
   if(e.key==='Escape'&&ui.overlay){closeOverlay();return;}
   if(ui.overlay==='palette')palKey(e);
+  if(ui.overlay==='drill'&&ui.drill&&ui.drill.i<ui.drill.list.length&&!e.metaKey&&!e.ctrlKey&&!e.altKey){if(e.key==='1')drillAnswer('ok');else if(e.key==='2')drillAnswer('shaky');else if(e.key==='3')drillAnswer('skip');}
 });
-loadLocal();
-applyProfile();
-migrate();
-render();
 window.addEventListener('hashchange',function(){render();if(!ui.scrolled)window.scrollTo(0,0);});
 window.addEventListener('resize',function(){if(route()==='applications'&&!ui.appView)render();});
-connect();
+loadState().then(function(){
+  applyProfile();migrate();loadWatch();render();connect();
+  dailySnapshot();
+  if(dbOn)DB.recent(40).then(function(l){recent=l;},function(){});
+  registerSw();
+});
 })();
