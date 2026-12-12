@@ -113,11 +113,14 @@ function buildFor(person, mode, todayIso) {
     return `<li>${esc(it.full || it.t)}${diff}${multi}${extra.length ? '<br><span style="font-size:13px">' + extra.join(', ') + '</span>' : ''}</li>`;
   }).join('')}</ul>`).join('');
   const ph = phaseOf(day);
+  // The weekly test falls on the last day of each plan week (or the phase's last day): Sunday carries nothing else.
+  const week = Math.floor(day / 7) + 1, testDay = ph ? Math.min(week * 7 - 1, ph.to) : -1;
+  const test = day === testDay ? `<p style="margin:12px 0 0"><b>Weekly test day.</b> The paper for week ${week} is on the Weekly tests page, one question at a time${ph && ph.id === 'prep' ? ', about three and a half hours' : ''}. Then rest.</p>` : '';
   const split = ((ph && SPLITS[ph.id]) || SPLIT).map((s) => `<li>${esc(s[0])}: ${esc(s[1])}</li>`).join('');
   const rest = pauses.length || hours !== DEFAULT_HOURS ? ` (${hours} hours a day${pauses.length ? `, ${pauses.length} rest ${pauses.length === 1 ? 'day' : 'days'}` : ''}, the plan ends ${esc(label(isoShift(person.start, total - 1)))})` : '';
   return { subject, html: wrap(`<h2 style="margin:0 0 4px">${first ? esc(first) + ', here is your plan' : 'Plan'} for ${esc(dayLabel)}</h2>
 <p style="margin:0;color:#5E6A84">${weekText(day)}, ${dayText(day).toLowerCase()}${rest}. ${count} ${count === 1 ? 'item' : 'items'} today.</p>
-${count ? lists : '<p>Nothing is left for today. A free day, or a chance to catch up.</p>'}
+${count ? lists : test ? '' : '<p>Nothing is left for today. A free day, or a chance to catch up.</p>'}${test}
 <h3 style="margin:20px 0 4px">Your ${esc(person.hours)}-hour day</h3><ul style="margin:0">${split}</ul>`) };
 }
 

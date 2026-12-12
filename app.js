@@ -330,6 +330,8 @@ function find(id){
 }
 SECTIONS.forEach(function(sc){SEC_BY_ID[sc.id]=sc;});
 var PROB_TOTAL=PROBLEMS.length;
+// Pace from the schedule: problems due before today, and by the end of today, on the plan day the calendar is on.
+function paceAt(c){var p=pd(c),s=0,e=0;PROBLEMS.forEach(function(x){if(x.d<p)s++;if(x.d<=p)e++;});return [s,e];}
 function problemsDone(){var n=0,id;for(id in state.checks.done)if(PROB_IDS[id])n++;return n;}
 function problemsDoneOn(k){var n=0,id;for(id in state.checks.done)if(PROB_IDS[id]&&state.checks.done[id]===k)n++;return n;}
 function manualOn(k){var d=state.log.days[k];return d?Number(d.dsa)||0:0;}
@@ -757,7 +759,7 @@ function viewToday(){
     h('p',{class:'hint',text:'Ticked sheet problems count on their own. The stepper is for practice outside the sheet.'}),
     h('div',{class:'focus-row'},h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(25);}},icon('timer'),'Focus 25 min'),h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(50);}},icon('timer'),'Focus 50 min'))),3);
 
-  var total=PROB_TOTAL,sv=problemsDone(),exp=Math.round(total*Math.min(1,span(ci)[1]/DSA_DAYS)),diff=sv-Math.round(total*Math.min(1,span(ci)[0]/DSA_DAYS));
+  var total=PROB_TOTAL,sv=problemsDone(),pc=paceAt(ci),exp=pc[1],diff=sv-pc[0];
   var paceEl=idx<0?h('span',{class:'aside',text:'Pace starts '+fmtShort(START)}):cph.id!=='prep'?h('span',{class:'aside',text:cph.name}):h('span',{class:'pace '+(diff>=0?'ahead':'behind')},icon(diff>=0?'zap':'flame'),Math.abs(diff)<=2?'On pace':(diff>0?diff+' ahead of pace':Math.abs(diff)+' behind pace'));
   var prog=h('div',{class:'prog'});
   if(cph.id==='prep')prog.appendChild(h('a',{href:'#dsa'},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:'+tcol('dsa')}),'Sheet problems'),h('span',{class:'ct',text:sv+' of '+total+', pace '+exp}),
@@ -812,7 +814,8 @@ function viewToday(){
     list.forEach(function(it){planCard.appendChild(itemRow(it,t,cw,false));});
   });
   if(selRest)planCard.insertBefore(emptyState('moon','Rest day','Nothing is planned for '+fmt(sd)+'. Everything from here moved one day later, and the plan now ends '+endS+'.'),planCard.firstChild);
-  else if(!any)planCard.appendChild(emptyState(late?'check':'sparkle',late?'All done for this day':'Nothing planned',late?'Everything planned for this day is ticked. Earlier days still have open items.':'A free day. Use it to catch up, or rest.'));
+  else if(!any){var planned=0;TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&onDay(it,ui.selDay))planned++;});});var testToday=tw&&spk>=6&&spk<spq[1]-1e-9,laterNote=late?' Earlier days still have open items.':'';
+    planCard.appendChild(!planned&&testToday?emptyState('clipboard','Test day, then rest','The weekly test is the only thing planned for this day.'+laterNote):!planned?emptyState('sparkle','Nothing planned','A free day. Use it to catch up, or rest.'+laterNote):emptyState(late?'check':'sparkle',late?'All done for this day':'Nothing planned',late?'Everything planned for this day is ticked. Earlier days still have open items.':'A free day. Use it to catch up, or rest.'));}
   if(late)planCard.appendChild(h('p',{style:'margin:.75rem 0 0'},h('button',{type:'button',class:'link',text:ui.showLate?'Hide items from earlier days':'Show '+late+' open '+(late===1?'item':'items')+' from earlier days',onclick:function(){ui.showLate=!ui.showLate;render();}})));
   out.push(planCard);
 
@@ -827,7 +830,7 @@ function viewToday(){
     var rows=[],dn=0;
     TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&it.d===di){rows.push([it,t]);if(state.checks.done[it.id])dn++;}});});
     var key='day|'+di;
-    out.push(groupDetails(key,fmt(addDays(START,p2c(di)))+(p2c(di)===ci&&idx>=0&&idx<T?', today':''),dn,rows.length,rows.map(function(x){return itemRow(x[0],x[1],cw,true,'_w');}),{open:!!ui.open[key],emptyLabel:'Catch-up day'}));
+    out.push(groupDetails(key,fmt(addDays(START,p2c(di)))+(p2c(di)===ci&&idx>=0&&idx<T?', today':''),dn,rows.length,rows.map(function(x){return itemRow(x[0],x[1],cw,true,'_w');}),{open:!!ui.open[key],emptyLabel:testDay(selW+1)===di?'Weekly test day':'Catch-up day'}));
   })(selW*7+wd);}
 
   var bl=badges(),earned=bl.filter(function(b){return b[4]||state.log.badges[b[0]];}).length;
@@ -1048,7 +1051,7 @@ function viewTrack(t){
     ring('trk_'+t.id,c.done,c.total,{label:'Done',col:tcol(t.id),main:Math.round(c.total?c.done/c.total*100:0)+'%',small:c.done+' of '+c.total}),
     h('div',{class:'kpis'},kpi(t.id+'_due',dueWeek,'Due this week'),kpi(t.id+'_over',over,'Overdue',over?'warn':null),kpi(t.id+'_rev',rev,'Marked to revise'),t.id==='dsa'?kpi('dsa_solved',solved(),'Problems solved','good'):kpi(t.id+'_open',c.total-c.done,'Still open')));
   if(t.id==='dsa'){
-    var sv=problemsDone(),total=PROB_TOTAL,exp=Math.round(total*Math.min(1,span(ci)[1]/DSA_DAYS));
+    var sv=problemsDone(),total=PROB_TOTAL,exp=paceAt(ci)[1];
     ov.appendChild(h('div',{class:'prog'},h('a',{href:'#dsa',onclick:function(e){e.preventDefault();}},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:'+tcol('dsa')}),'Sheet problems ticked'),h('span',{class:'ct',text:sv+' of '+total+', pace '+exp}),
       h('div',{class:'bar',style:'--col:'+tcol('dsa')},h('i',{style:'width:'+Math.min(100,sv/total*100)+'%'}),h('b',{style:'left:'+Math.min(100,exp/total*100)+'%'})))));
     var diffs=h('div',{class:'diffs'});
@@ -1171,7 +1174,7 @@ var PART_TASK={
   ai:'Answer aloud in about three minutes, then check yourself against your notes. For a coding question, write the code.',
   cloud:'Answer aloud in about three minutes, naming the service, the limit and the trade-off. For Docker or Kubernetes, say the command or the manifest field you would use.',
   beh:'Answer aloud in two minutes or less, in STAR form, and record yourself.',
-  ml:'Answer aloud in about four minutes: the concept, the NumPy, pandas or scikit-learn code you would write, and the trap people fall into.',
+  ml:'Answer aloud in about four minutes: the concept, the NumPy, pandas, scikit-learn, SQL or PySpark code you would write, and the trap people fall into.',
   py:'Answer aloud in about four minutes: the concept, the code you would write, and the trap people fall into.',
   js:'Answer aloud in about four minutes, with the code or the type you would write.',
   node:'Answer aloud in about four minutes: the API, the data model or the React code you would write, and why.',
