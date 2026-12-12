@@ -1161,7 +1161,7 @@ function viewApps(){
 }
 
 /* ---------- weekly tests ---------- */
-var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud',beh:'Behavioural',ml:'ML and data stack',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
+var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',debug:'AI debugging',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud',beh:'Behavioural',ml:'ML and data stack',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
 /* A weekly test is a random paper drawn from the week just finished: how many questions each part takes and the minutes
    each one gets. The paper is fixed once the week is due (its ids are kept with the record) so it reads the same on every
    open and every device; New paper draws another one. A revision week draws from every week before it, weighted towards
@@ -1169,6 +1169,7 @@ var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',sd:'System design',lld:'
 var PART_TASK={
   live:'Book and sit one live mock this week, rotating between DSA, system design and AI rounds. Score how it went here and note the feedback you got.',
   dsa:'Thirty minutes a problem, no hints and no editorial until the clock runs out. Easy first, then medium, then hard.',
+  debug:'Answer aloud in about four minutes: the defect classes you would look for, the input that exposes each, and the test that pins the fix.',
   sd:'Design it in full from a blank page, speaking aloud as you would to an interviewer: requirements, estimates, the high-level design, then the deep dives.',
   lld:'Write working code from scratch, without opening your earlier solution. Classes first, then the core flow, then the edge cases.',
   ai:'Answer aloud in about three minutes, then check yourself against your notes. For a coding question, write the code.',
@@ -1179,8 +1180,8 @@ var PART_TASK={
   js:'Answer aloud in about four minutes, with the code or the type you would write.',
   node:'Answer aloud in about four minutes: the API, the data model or the React code you would write, and why.',
   build:'Sixty minutes from an empty folder: working code, one test, and a two-minute walkthrough of the trade-offs.'};
-var PART_LABEL={live:'Live mock interview',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud and infrastructure',beh:'Behavioural',ml:'ML and data stack',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
-var PART_TRACK={sd:'system-design',lld:'lld',ai:'ai',cloud:'cloud',beh:'behavioural',ml:'ml',py:'py',js:'js',node:'node'};
+var PART_LABEL={live:'Live mock interview',dsa:'DSA',debug:'AI debugging round',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud and infrastructure',beh:'Behavioural',ml:'ML and data stack',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
+var PART_TRACK={debug:'dsa',sd:'system-design',lld:'lld',ai:'ai',cloud:'cloud',beh:'behavioural',ml:'ml',py:'py',js:'js',node:'node'};
 var TEST_SKIP={'Mock interviews':1,'Practice':1,'Revision':1,'Company question bank':1,'Build exercises':1,'Interview practice':1,'Capstone: Python full stack':1,'MERN capstone':1,'Code comprehension':1,'Live assignment, 90 minutes':1};
 function testConfig(w){return TESTS[phaseOfWeek(w).id]||TESTS.prep;}
 function rng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}

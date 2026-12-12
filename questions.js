@@ -468,3 +468,16 @@ ps14:['Compare Databricks, EMR and Dataproc for a nightly 500 GB job: cost, oper
 ps15:['When is Spark the wrong tool, and what do you reach for on a single machine?','Tell the data engineering story you would use in an interview: the pipeline, the scale, the failure and the fix.'],
 ps16:['Sessionise click events with a thirty-minute gap per user, in PySpark, and name the shuffle.','Join a 1 TB fact table to a 50 MB dimension table and write the top ten per region: which join, which steps.']
 });
+
+// The AI debugging round: two questions per round, on the method and on the defect classes the round exercises.
+Object.assign(QBANK,{
+bug01:['You get code that runs, its passing tests, and 45 minutes. In what order do you spend the time, and when do you write the first test?','An LRU cache with a time to live: name three places such code goes wrong and the input that exposes each.'],
+bug02:['Model-written code that reads a CSV: list four defect classes and the one-line check for each.','A de-duplication step silently drops valid rows. How do you find the key it compares on, and how do you prove the fix?'],
+bug03:['A sliding-window rate limiter: which time and boundary mistakes do you look for, and what test pins each one?','A retry wrapper retries on every exception. Why is that a defect, which errors should retry, and how do you test it?'],
+bug04:['Pagination over a database: name the off-by-one, ordering and total-count defects you check first, and the request that exposes each.','A FastAPI handler validates its body with a Pydantic model and still accepts bad data. Where do you look, and what do you add?'],
+bug05:['Async code that keeps running but gives the wrong answer: name four defects and how a test catches each.','A worker pool loses the exceptions its tasks raise. Why does that happen, and what is the fix?'],
+bug06:['A chunker and a hand-written BM25: which boundary and normalisation defects do you look for, and what input exposes each?','The top-k merge returns a different order on every run when scores tie. How do you find it, and what makes the fix deterministic?'],
+bug07:['A tool-calling loop with a budget: list the defects that make it loop forever or spend without counting, and the test for each.','The loop retries a tool call that returned a validation error. Why is that wrong, and which errors should be retried?'],
+bug08:['Money and dates: name the five defects you check before reading any logic, and the one-line test for each.','A due date computed from a naive datetime is a day off for some customers. Explain why, and the fix.'],
+bug09:['Reviewing a pull request a model wrote, in 45 minutes: what do you read first, what do you run, and in what order do you comment?','How do you tell a test that pins the fixed defect from one that passes for the wrong reason? Give two examples.']
+});
