@@ -305,12 +305,13 @@ var ICONS={
   history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   stopwatch:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M12 2v2"/>',
+  chart:'<path d="M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3"/>',
   terminal:'<path d="m4 17 6-6-6-6M12 19h8"/>',
   braces:'<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
   layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.5-9.17 4.18a2 2 0 0 1-1.66 0L2 12.5M22 17.5l-9.17 4.18a2 2 0 0 1-1.66 0L2 17.5"/>'
 };
 function icon(n,cls){var s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','ic'+(cls?' '+cls:''));s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[n]||'';return s;}
-var META={today:{icon:'calendar'},dsa:{icon:'code',col:'var(--c-dsa)'},'system-design':{icon:'server',col:'var(--c-sd)'},lld:{icon:'cube',col:'var(--c-lld)'},behavioural:{icon:'chat',col:'var(--c-beh)'},applications:{icon:'briefcase',col:'var(--c-apps)'},ai:{icon:'sparkles',col:'var(--c-ai)'},cloud:{icon:'cloud',col:'var(--c-cloud)'},'weekly-test':{icon:'clipboard',col:'var(--c-test)'},review:{icon:'rotate'},py:{icon:'terminal',col:'var(--c-dsa)'},js:{icon:'braces',col:'var(--c-beh)'},node:{icon:'layers',col:'var(--c-lld)'}};
+var META={today:{icon:'calendar'},dsa:{icon:'code',col:'var(--c-dsa)'},'system-design':{icon:'server',col:'var(--c-sd)'},lld:{icon:'cube',col:'var(--c-lld)'},behavioural:{icon:'chat',col:'var(--c-beh)'},applications:{icon:'briefcase',col:'var(--c-apps)'},ai:{icon:'sparkles',col:'var(--c-ai)'},cloud:{icon:'cloud',col:'var(--c-cloud)'},'weekly-test':{icon:'clipboard',col:'var(--c-test)'},review:{icon:'rotate'},py:{icon:'terminal',col:'var(--c-dsa)'},js:{icon:'braces',col:'var(--c-beh)'},node:{icon:'layers',col:'var(--c-lld)'},ml:{icon:'chart',col:'var(--c-ml)'}};
 function tcol(id){return (META[id]&&META[id].col)||'var(--primary)';}
 function allItems(track){
   var out=[];track.groups.forEach(function(g){g.items.forEach(function(it){out.push(it);});});
@@ -988,7 +989,7 @@ function viewReview(){
   out.push(h('div',{class:'card'},h('div',{class:'kpis'},
     kpi('rv_due',due.length,'Due for review',due.length?'warn':null),kpi('rv_queue',all.length,'In the queue'),
     kpi('rv_asked',dr.asked,'Questions drilled',dr.asked?'good':null),kpi('rv_ok',dr.asked?Math.round(dr.ok/dr.asked*100)+'%':'–','Nailed in drills'),kpi('rv_timed',timed.length,'Timed solves')),
-    h('div',{class:'toolbar',style:'margin-bottom:0'},h('span',{class:'scorelab',text:'Drill from'}),seg([['all','Everything']].concat(TRACKS.map(function(t){return [t.id,t.id==='dsa'?'DSA':t.id==='system-design'?'Design':t.id==='lld'?'LLD':t.id==='ai'?'AI':t.id==='cloud'?'Cloud':t.id==='py'?'Python':t.id==='js'?'JS and TS':t.id==='node'?'MERN':t.name];})),ui.drillScope,function(v){ui.drillScope=v;render();},'Drill scope'))));
+    h('div',{class:'toolbar',style:'margin-bottom:0'},h('span',{class:'scorelab',text:'Drill from'}),seg([['all','Everything']].concat(TRACKS.map(function(t){return [t.id,t.id==='dsa'?'DSA':t.id==='system-design'?'Design':t.id==='lld'?'LLD':t.id==='ai'?'AI':t.id==='cloud'?'Cloud':t.id==='py'?'Python':t.id==='js'?'JS and TS':t.id==='node'?'MERN':t.id==='ml'?'ML and data':t.name];})),ui.drillScope,function(v){ui.drillScope=v;render();},'Drill scope'))));
 
   out.push(h('div',{class:'sec'},h('h2',{text:'Due for review'}),h('span',{class:'aside',text:due.length?'Got it moves it further out, Still shaky brings it back tomorrow':'Items come here when their date arrives'})));
   var dueCard=h('div',{class:'card'});
@@ -1157,7 +1158,7 @@ function viewApps(){
 }
 
 /* ---------- weekly tests ---------- */
-var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud',beh:'Behavioural',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
+var LIVE_FROM=9,PART_NAMES={live:'Live mocks',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud',beh:'Behavioural',ml:'ML and data stack',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
 /* A weekly test is a random paper drawn from the week just finished: how many questions each part takes and the minutes
    each one gets. The paper is fixed once the week is due (its ids are kept with the record) so it reads the same on every
    open and every device; New paper draws another one. A revision week draws from every week before it, weighted towards
@@ -1170,12 +1171,13 @@ var PART_TASK={
   ai:'Answer aloud in about three minutes, then check yourself against your notes. For a coding question, write the code.',
   cloud:'Answer aloud in about three minutes, naming the service, the limit and the trade-off. For Docker or Kubernetes, say the command or the manifest field you would use.',
   beh:'Answer aloud in two minutes or less, in STAR form, and record yourself.',
+  ml:'Answer aloud in about four minutes: the concept, the NumPy, pandas or scikit-learn code you would write, and the trap people fall into.',
   py:'Answer aloud in about four minutes: the concept, the code you would write, and the trap people fall into.',
   js:'Answer aloud in about four minutes, with the code or the type you would write.',
   node:'Answer aloud in about four minutes: the API, the data model or the React code you would write, and why.',
   build:'Sixty minutes from an empty folder: working code, one test, and a two-minute walkthrough of the trade-offs.'};
-var PART_LABEL={live:'Live mock interview',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud and infrastructure',beh:'Behavioural',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
-var PART_TRACK={sd:'system-design',lld:'lld',ai:'ai',cloud:'cloud',beh:'behavioural',py:'py',js:'js',node:'node'};
+var PART_LABEL={live:'Live mock interview',dsa:'DSA',sd:'System design',lld:'LLD and machine coding',ai:'AI rounds',cloud:'Cloud and infrastructure',beh:'Behavioural',ml:'ML and data stack',py:'Python full stack',js:'JavaScript and TypeScript',node:'Node and MERN',build:'Build exercise'};
+var PART_TRACK={sd:'system-design',lld:'lld',ai:'ai',cloud:'cloud',beh:'behavioural',ml:'ml',py:'py',js:'js',node:'node'};
 var TEST_SKIP={'Mock interviews':1,'Practice':1,'Revision':1,'Company question bank':1,'Build exercises':1,'Interview practice':1,'Capstone: Python full stack':1,'MERN capstone':1,'Code comprehension':1,'Live assignment, 90 minutes':1};
 function testConfig(w){return TESTS[phaseOfWeek(w).id]||TESTS.prep;}
 function rng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
