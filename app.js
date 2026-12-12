@@ -558,7 +558,7 @@ function renderTimer(){
 
 /* ---------- views ---------- */
 var view=document.getElementById('view'),tabsEl=document.getElementById('tabs'),navEl=document.getElementById('nav'),dayprogEl=document.getElementById('dayprog');
-var ui={intro:{},lastSel:null,qOpen:{},pop:null,acted:false,lastRoute:null,lastLevel:0,calShown:false,filter:{},q:{},open:{},selDay:null,showLate:false,noteOpen:{},linkOpen:{},linkErr:null,confirm:null,appErr:'',appView:null,timer:null,watch:null,exam:null,overlay:null,pal:null,hl:null,refocus:null,scrolled:false,drill:null,drillScope:'all',resetScope:'all',install:null,installed:false};
+var ui={intro:{},lastSel:null,more:{},qOpen:{},pop:null,acted:false,lastRoute:null,lastLevel:0,calShown:false,filter:{},q:{},open:{},selDay:null,showLate:false,noteOpen:{},linkOpen:{},linkErr:null,confirm:null,appErr:'',appView:null,timer:null,watch:null,exam:null,overlay:null,pal:null,hl:null,refocus:null,scrolled:false,drill:null,drillScope:'all',resetScope:'all',install:null,installed:false};
 function route(){var r=location.hash.replace('#','').split('?')[0];return TABS.some(function(t){return t[0]===r;})?r:'today';}
 function navCount(id){
   var t=TRACKS.filter(function(x){return x.id===id;})[0];
@@ -579,7 +579,11 @@ function renderNav(r){
   TABS.forEach(function(t){
     var tr=TRACKS.filter(function(x){return x.id===t[0];})[0],ph=tr?tr.phase:(t[0]==='weekly-test'||t[0]==='review'?'both':'prep');
     if(ph!==lastPh){navEl.appendChild(h('div',{class:'navsec',text:ph==='both'?'Every week':'From '+fmtShort(addDays(START,p2c(PHASES[1].from)))}));lastPh=ph;}
-    navEl.appendChild(navLink(t,r,false));tabsEl.appendChild(navLink(t,r,true));});
+    navEl.appendChild(navLink(t,r,false));});
+  var curT=TRACKS.filter(function(x){return x.id===r;})[0],secT=curT&&r!=='dsa'?curT:(r==='applications'?{id:'applications',name:'Applications'}:null),sm=secT?META[secT.id]||{}:{};
+  [['today','Today'],['dsa','DSA']].forEach(function(t){tabsEl.appendChild(navLink(t,r,true));});
+  tabsEl.appendChild(h('button',{type:'button','aria-current':secT?'page':null,'aria-label':'Sections',style:secT&&sm.col?'--track:'+sm.col:null,onclick:openPalette},icon(secT?sm.icon||'layers':'layers'),h('span',{text:secT?secT.name:'Sections'})));
+  [['weekly-test','Tests'],['review','Review']].forEach(function(t){tabsEl.appendChild(navLink(t,r,true));});
   var act=tabsEl.querySelector('[aria-current="page"]');
   if(act&&r!==ui.lastRoute)tabsEl.scrollLeft=act.offsetLeft-tabsEl.clientWidth/2+act.offsetWidth/2;
   var ci=curIdx(),idx=dayIndex(now()),T=totalDays(),tp=pd(ci),rest=isRest(ci)&&idx>=0&&idx<T,endS=fmtShort(addDays(START,T-1));
@@ -673,16 +677,20 @@ function itemRow(it,track,cw,showTrack,sfx){
   if(saved.indexOf('https://')===0)meta.appendChild(ext('Your link',saved));
   if(bank)meta.appendChild(h('button',{type:'button',class:'iact','aria-pressed':ui.qOpen[it.id]?'true':'false','aria-expanded':ui.qOpen[it.id]?'true':'false',onclick:function(){ui.qOpen[it.id]=!ui.qOpen[it.id];render();}},icon('list'),bank.length+(bank.length===1?' question':' questions')));
   if(it.p&&!done)meta.appendChild(h('button',{type:'button',class:'iact'+(timing?' danger':''),'aria-pressed':timing?'true':'false',onclick:function(){if(timing)stopWatch();else startWatch(it);}},icon('stopwatch'),timing?'Stop timing':'Time it'));
-  meta.appendChild(h('button',{type:'button',class:'iact','aria-pressed':rev?'true':'false',title:rev?'Marked to revise, due '+dueText(rv.due)+'. Tap to unmark.':'Come back to this on a schedule: two days, then five, twelve and thirty.',onclick:function(){setRevise(it.id,!rev,it);}},icon('bookmark'),rev?'Review '+dueText(rv.due):'Revise'));
-  meta.appendChild(h('button',{type:'button',class:'iact',onclick:function(){ui.noteOpen[it.id]=!ui.noteOpen[it.id];render();}},icon('pencil'),note?'Note':'Add note'));
-  meta.appendChild(h('button',{type:'button',class:'iact',onclick:function(){ui.linkOpen[it.id]=!ui.linkOpen[it.id];render();}},icon('link'),saved?'Change link':'Save link'));
-  if(it.custom)meta.appendChild(h('button',{type:'button',class:'iact danger',onclick:function(){
+  if(rev)meta.appendChild(h('button',{type:'button',class:'pill rev',title:'Marked to revise. Tap to unmark.',onclick:function(){setRevise(it.id,false,it);}},icon('bookmark'),'Review '+dueText(rv.due)));
+  var more=!!ui.more[it.id],acts=h('div',{class:'meta acts'});
+  meta.appendChild(h('button',{type:'button',class:'iact more','aria-expanded':more?'true':'false','aria-label':'More actions for '+it.t,onclick:function(){ui.more[it.id]=!more;render();}},more?'Less':'More',icon('chevron')));
+  if(!rev)acts.appendChild(h('button',{type:'button',class:'iact',title:'Come back to this on a schedule: two days, then five, twelve and thirty.',onclick:function(){setRevise(it.id,true,it);}},icon('bookmark'),'Revise'));
+  acts.appendChild(h('button',{type:'button',class:'iact',onclick:function(){ui.noteOpen[it.id]=!ui.noteOpen[it.id];render();}},icon('pencil'),note?'Edit note':'Add note'));
+  acts.appendChild(h('button',{type:'button',class:'iact',onclick:function(){ui.linkOpen[it.id]=!ui.linkOpen[it.id];render();}},icon('link'),saved?'Change link':'Save link'));
+  if(it.custom)acts.appendChild(h('button',{type:'button',class:'iact danger',onclick:function(){
     state.custom.items=state.custom.items.filter(function(x){return x.id!==it.id;});
     delete state.checks.done[it.id];delete state.checks.revise[it.id];delete state.checks.notes[it.id];delete state.checks.links[it.id];
     save('custom');save('checks');render();}},icon('trash'),'Remove'));
   var row=h('div',{class:'item'+(done?' done':'')+(ui.pop===it.id?' pop':'')+(it.p?' prob':''),'data-id':it.id},
     h('span',{class:'cb'},h('input',{type:'checkbox',id:cid,checked:done,onchange:function(e){setDone(it.id,e.target.checked,e.target);}}),h('span',null,icon('check'))),
-    h('label',{for:cid,text:route()==='today'&&it.full?it.full:it.t}),meta);
+    h('label',{for:cid,text:it.t}),meta);
+  if(more)row.appendChild(acts);
   if(bank&&ui.qOpen[it.id]){
     var ol=h('ol',{class:'qlist'});
     bank.forEach(function(x){var li=h('li',{text:Array.isArray(x)?x[0]:x});if(Array.isArray(x)&&x[1])li.appendChild(h('a',{href:x[1],target:'_blank',rel:'noopener noreferrer',text:'Answer'}));ol.appendChild(li);});
@@ -709,7 +717,7 @@ function viewToday(){
   var left=T-1-ci;
   var phNow=phaseAt(tp),cph=curPhase();
   var headline=idx<0?'Starts '+fmtShort(START):idx>=T?'Plan complete':restToday?'Rest day':phNow?weekLabel(cw):'Break';
-  var sub=idx<0?'Your plan runs at '+HOURS_DAY+' hours a day: '+phasesText()+'. Everything you tick before then still counts.':idx>=T?'The plan ended on '+endS+'. Everything you logged is still here.':!phNow?'A short break. The '+cph.name.toLowerCase()+' starts '+fmtShort(addDays(START,p2c(cph.from)))+', '+left+(left===1?' day':' days')+' to go in all.':fmt(now())+'. '+left+(left===1?' day':' days')+' to go'+(nRest?', ending '+endS+' after '+nRest+(nRest===1?' rest day':' rest days'):'')+'.';
+  var sub=idx<0?'Six hours a day: '+phasesText()+'.':idx>=T?'The plan ended on '+endS+'. Everything you logged is still here.':!phNow?'A short break. The '+cph.name.toLowerCase()+' starts '+fmtShort(addDays(START,p2c(cph.from)))+', '+left+(left===1?' day':' days')+' to go in all.':fmt(now())+'. '+left+(left===1?' day':' days')+' to go'+(nRest?', ending '+endS+' after '+nRest+(nRest===1?' rest day':' rest days'):'')+'.';
   var openToday=0,openP=0;if(!restToday)TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&onDay(it,ci)&&!state.checks.done[it.id]){if(it.p)openP++;else openToday++;}});});
   var bento=h('div',{class:'bento'}),bento2=h('div',{class:'bento'});
   function withIndex(el,i,b){el.style.setProperty('--i',i);(b||bento).appendChild(el);}
@@ -718,7 +726,6 @@ function viewToday(){
     h('div',null,h('div',{class:'eyebrow',text:idx<0?'Interview prep, then the full stack roadmap':restToday?phaseLabel(tp)+' moves to tomorrow':phaseLabel(tp)}),h('h1',{text:headline}),h('p',{text:sub})),
     h('div',{class:'row'},
       h('span',{class:'chip'},icon('flame'),st>0?st+'-day streak':'Start a streak today'),
-      h('span',{class:'chip'},icon('zap'),'Level '+lv.n+', '+lv.name),
       h('span',{class:'chip'},icon('target'),(openP?openP+(openP===1?' problem':' problems')+' and ':'')+openToday+(openToday===1?' item':' items')+(idx<0?' on the first day':' open today'))),
     h('div',{class:'row'},
       h('button',{type:'button',class:'btn',onclick:function(){startFocus(25);}},icon('timer'),'Focus for 25 minutes'),
@@ -729,8 +736,7 @@ function viewToday(){
   var levelEl=h('section',{class:'card level b-2'},
     ring('level',lv.into,XP_PER,{label:'Progress to the next level',main:'Lv '+lv.n,small:lv.into+' / '+XP_PER+' XP',noFull:true}),
     h('strong',{text:lv.name}),
-    h('p',{class:'hint',text:(XP_PER-lv.into)+' XP to level '+(lv.n+1)+'. '+lv.xp+' XP earned in total.'}),
-    h('p',{class:'hint',text:'10 XP per item, 5 per DSA problem, 8 per application, 2 per hour, 3 per drilled question, 4 per review passed and 40 per weekly test.'}));
+    h('p',{class:'hint',text:(XP_PER-lv.into)+' XP to level '+(lv.n+1)+'. '+lv.xp+' XP earned in total.'}));
 
   var heat=h('div',{class:'heat'+(ui.calShown?'':' intro')}),months=h('div',{class:'months','aria-hidden':'true'}),lastM=-1,active=0;
   var COLS=Math.ceil(T/7);months.style.gridTemplateColumns='repeat('+COLS+',minmax(0,1fr))';
@@ -759,7 +765,7 @@ function viewToday(){
       h('div',null,ring('r_dsa',problemsDoneOn(sk)+(Number(day.dsa)||0),DAY_DSA,{label:'DSA problems'}),h('div',{class:'rlab',text:'DSA problems'}),stepper('Problems solved outside the sheet',Number(day.dsa)||0,1,function(v){logDay(sk,'dsa',v);})),
       stepCol('Hours','hours',Number(day.hours)||0,0.5,HOURS_DAY),
       h('div',null,ring('r_items',ticked,DAY_ITEMS,{label:'Items ticked'}),h('div',{class:'rlab',text:'Items ticked'}))),
-    h('p',{class:'hint',text:'Ticked sheet problems count on their own. The stepper is for practice outside the sheet.'}),
+    h('p',{class:'hint',text:'Sheet problems you tick are counted for you. The counters are for extra problems and your hours.'}),
     h('div',{class:'focus-row'},h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(25);}},icon('timer'),'Focus 25 min'),h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(50);}},icon('timer'),'Focus 50 min'))),1);
 
   var total=PROB_TOTAL,sv=problemsDone(),pc=paceAt(ci),exp=pc[1],diff=sv-pc[0];
@@ -815,7 +821,10 @@ function viewToday(){
       return onDay(it,ui.selDay);});
     if(!list.length)return;any=true;
     planCard.appendChild(h('div',{class:'grpname'},h('i',{class:'dot',style:'--col:'+tcol(t.id)}),t.name));
-    list.forEach(function(it){planCard.appendChild(itemRow(it,t,cw,false));});
+    function gkey(it){return it.p?'s|'+it.sec:'g|'+(BY_ID[it.id]?BY_ID[it.id].g.name:'');}
+    function gname(it){return it.p?(SEC_BY_ID[it.sec]?SEC_BY_ID[it.sec].t:it.secName||''):BY_ID[it.id]?BY_ID[it.id].g.name:'';}
+    var keys={};list.forEach(function(it){keys[gkey(it)]=1;});var subs=t.id==='dsa'||Object.keys(keys).length>1,lastKey=null;
+    list.forEach(function(it){var k=gkey(it);if(subs&&k!==lastKey){lastKey=k;var nm=gname(it);if(nm)planCard.appendChild(h('div',{class:'subh',text:nm}));}planCard.appendChild(itemRow(it,t,cw,false));});
   });
   if(selRest)planCard.insertBefore(emptyState('moon','Rest day','Nothing is planned for '+fmt(sd)+'. Everything from here moved one day later, and the plan now ends '+endS+'.'),planCard.firstChild);
   else if(!any){var planned=0;TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&onDay(it,ui.selDay))planned++;});});var testToday=tw&&spk>=6&&spk<spq[1]-1e-9,laterNote=late?' Earlier days still have open items.':'';
@@ -839,13 +848,14 @@ function viewToday(){
   })(selW*7+wd);}
 
   var bl=badges(),earned=bl.filter(function(b){return b[4]||state.log.badges[b[0]];}).length;
-  out.push(h('div',{class:'sec'},h('h2',{text:'Badges'}),h('span',{class:'aside',text:earned+' of '+bl.length+' earned'})));
   var bg=h('div',{class:'badges'});
   bl.forEach(function(b){var got=b[4]||state.log.badges[b[0]],pr=b[5],when=state.log.badges[b[0]];
     bg.appendChild(h('div',{class:'badge '+(got?'earned':'locked')},h('span',{class:'ic-e','aria-hidden':'true',text:b[1]}),
       h('span',{style:'min-width:0;flex:1'},h('b',{text:b[2]}),got?'Earned'+(when?' '+fmtShort(new Date(when+'T00:00:00')):''):b[3],
         !got&&pr?h('span',{class:'mini',style:'--col:var(--warn-fill)'},h('i',{style:'width:'+Math.min(100,pr[0]/pr[1]*100)+'%'})):null)));});
-  out.push(bg);
+  var bdet=h('details',{class:'grp fold',open:!!ui.open['badges']},h('summary',null,h('span',{class:'gname',text:'Badges'}),h('span',{class:'gct',text:earned+' of '+bl.length+' earned'}),icon('chevron','chev')),h('div',{class:'body'},bg));
+  bdet.addEventListener('toggle',function(){ui.open['badges']=bdet.open;});
+  out.push(bdet);
   out.push(h('footer',{class:'foot'},h('span',{text:'Progress is saved in this browser’s local database'+(store?' and to your account':'')+', with a restore point every day.'}),h('button',{type:'button',class:'link',text:'Open the database',onclick:openData}),h('button',{type:'button',class:'link',text:'Settings',onclick:openSettings})));
   return out;
 }
