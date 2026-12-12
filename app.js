@@ -558,7 +558,7 @@ function renderTimer(){
 
 /* ---------- views ---------- */
 var view=document.getElementById('view'),tabsEl=document.getElementById('tabs'),navEl=document.getElementById('nav'),dayprogEl=document.getElementById('dayprog');
-var ui={qOpen:{},pop:null,acted:false,lastRoute:null,lastLevel:0,calShown:false,filter:{},q:{},open:{},selDay:null,showLate:false,noteOpen:{},linkOpen:{},linkErr:null,confirm:null,appErr:'',appView:null,timer:null,watch:null,exam:null,overlay:null,pal:null,hl:null,refocus:null,scrolled:false,drill:null,drillScope:'all',resetScope:'all',install:null,installed:false};
+var ui={intro:{},qOpen:{},pop:null,acted:false,lastRoute:null,lastLevel:0,calShown:false,filter:{},q:{},open:{},selDay:null,showLate:false,noteOpen:{},linkOpen:{},linkErr:null,confirm:null,appErr:'',appView:null,timer:null,watch:null,exam:null,overlay:null,pal:null,hl:null,refocus:null,scrolled:false,drill:null,drillScope:'all',resetScope:'all',install:null,installed:false};
 function route(){var r=location.hash.replace('#','').split('?')[0];return TABS.some(function(t){return t[0]===r;})?r:'today';}
 function navCount(id){
   var t=TRACKS.filter(function(x){return x.id===id;})[0];
@@ -617,6 +617,7 @@ function render(){
   view.classList.toggle('stagger',r!==ui.lastRoute);
   ui.lastRoute=r;ui.pop=null;if(r==='today')ui.calShown=true;
   animateCounts(view);
+  Array.prototype.forEach.call(view.querySelectorAll('.intro'),function(el){var p=el.querySelector('.sub'),m=el.querySelector('.more');if(p&&m&&p.classList.contains('clamp'))m.hidden=p.scrollHeight<=p.clientHeight+2;});
   ui.scrolled=false;
   if(ui.hl){var el=view.querySelector('[data-id="'+ui.hl+'"]');ui.hl=null;if(el){el.classList.add('hl');el.scrollIntoView({block:'center'});ui.scrolled=true;return;}}
   if(ui.refocus){var f=document.getElementById(ui.refocus);ui.refocus=null;if(f){f.focus();try{var L=f.value.length;f.setSelectionRange(L,L);}catch(e){}}}
@@ -635,6 +636,7 @@ function seg(opts,val,onPick,label){
   return s;
 }
 function kpi(key,val,label,tone,dec){return h('div',{class:'kpi'+(tone?' '+tone:'')},h('strong',null,typeof val==='number'?cnt(key,val,dec):h('span',{class:'sm',text:String(val)})),h('span',{text:label}));}
+function introP(key,text){return h('div',{class:'intro'},h('p',{class:'sub'+(ui.intro[key]?'':' clamp'),text:text}),h('button',{type:'button',class:'link more','aria-expanded':ui.intro[key]?'true':'false',text:ui.intro[key]?'Less':'More',onclick:function(){ui.intro[key]=!ui.intro[key];render();}}));}
 function emptyState(ic,title,text,action){return h('div',{class:'empty'},icon(ic),h('b',{text:title}),h('p',{text:text}),action||null);}
 function groupDetails(key,name,done,total,children,o){
   o=o||{};
@@ -709,26 +711,26 @@ function viewToday(){
   var headline=idx<0?'Starts '+fmtShort(START):idx>=T?'Plan complete':restToday?'Rest day':phNow?weekLabel(cw):'Break';
   var sub=idx<0?'Your plan runs at '+HOURS_DAY+' hours a day: '+phasesText()+'. Everything you tick before then still counts.':idx>=T?'The plan ended on '+endS+'. Everything you logged is still here.':!phNow?'A short break. The '+cph.name.toLowerCase()+' starts '+fmtShort(addDays(START,p2c(cph.from)))+', '+left+(left===1?' day':' days')+' to go in all.':fmt(now())+'. '+left+(left===1?' day':' days')+' to go'+(nRest?', ending '+endS+' after '+nRest+(nRest===1?' rest day':' rest days'):'')+'.';
   var openToday=0,openP=0;if(!restToday)TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&onDay(it,ci)&&!state.checks.done[it.id]){if(it.p)openP++;else openToday++;}});});
-  var bento=h('div',{class:'bento'});
-  function withIndex(el,i){el.style.setProperty('--i',i);bento.appendChild(el);}
+  var bento=h('div',{class:'bento'}),bento2=h('div',{class:'bento'});
+  function withIndex(el,i,b){el.style.setProperty('--i',i);(b||bento).appendChild(el);}
 
-  withIndex(h('section',{class:'card hero b-4'},
+  withIndex(h('section',{class:'card hero b-3'},
     h('div',null,h('div',{class:'eyebrow',text:idx<0?'Interview prep, then the full stack roadmap':restToday?phaseLabel(tp)+' moves to tomorrow':phaseLabel(tp)}),h('h1',{text:headline}),h('p',{text:sub})),
     h('div',{class:'row'},
-      h('span',{class:'chip'},icon('flame'),st>0?st+'-day streak':'No streak yet'),
+      h('span',{class:'chip'},icon('flame'),st>0?st+'-day streak':'Start a streak today'),
       h('span',{class:'chip'},icon('zap'),'Level '+lv.n+', '+lv.name),
       h('span',{class:'chip'},icon('target'),(openP?openP+(openP===1?' problem':' problems')+' and ':'')+openToday+(openToday===1?' item':' items')+(idx<0?' on the first day':' open today'))),
     h('div',{class:'row'},
-      h('a',{class:'btn light',href:'#log',onclick:function(e){e.preventDefault();var el=document.getElementById('log');if(el)el.scrollIntoView({behavior:REDUCED?'auto':'smooth',block:'center'});}},icon('check'),'Log today'),
-      h('button',{type:'button',class:'btn light',onclick:function(){startFocus(25);}},icon('timer'),'Focus for 25 minutes'),
-      idx>=0&&idx<T?h('button',{type:'button',class:'btn light',onclick:function(){toggleRest(ci);}},icon('moon'),restToday?'Undo rest day':'Can’t practise today'):null),
+      h('button',{type:'button',class:'btn',onclick:function(){startFocus(25);}},icon('timer'),'Focus for 25 minutes'),
+      h('a',{class:'btn ghost',href:'#log',onclick:function(e){e.preventDefault();var el=document.getElementById('log');if(el)el.scrollIntoView({behavior:REDUCED?'auto':'smooth',block:'center'});}},icon('check'),'Log today'),
+      idx>=0&&idx<T?h('button',{type:'button',class:'btn ghost',onclick:function(){toggleRest(ci);}},icon('moon'),restToday?'Undo rest day':'Can’t practise today'):null),
     h('div',null,h('div',{class:'track'},h('i',{style:'width:'+((idx<0?0:tp+(restToday?0:1))/DAYS*100)+'%'})),h('div',{class:'trackl'},h('span',{text:fmtShort(START)}),h('span',{text:Math.round((idx<0?0:tp+(restToday?0:1))/DAYS*100)+'% of the plan'}),h('span',{text:endS})))),0);
 
-  withIndex(h('section',{class:'card lift level b-2'},
+  var levelEl=h('section',{class:'card level b-2'},
     ring('level',lv.into,XP_PER,{label:'Progress to the next level',main:'Lv '+lv.n,small:lv.into+' / '+XP_PER+' XP',noFull:true}),
     h('strong',{text:lv.name}),
     h('p',{class:'hint',text:(XP_PER-lv.into)+' XP to level '+(lv.n+1)+'. '+lv.xp+' XP earned in total.'}),
-    h('p',{class:'hint',text:'10 XP per item, 5 per DSA problem, 8 per application, 2 per hour, 3 per drilled question, 4 per review passed and 40 per weekly test.'})),1);
+    h('p',{class:'hint',text:'10 XP per item, 5 per DSA problem, 8 per application, 2 per hour, 3 per drilled question, 4 per review passed and 40 per weekly test.'}));
 
   var heat=h('div',{class:'heat'+(ui.calShown?'':' intro')}),months=h('div',{class:'months','aria-hidden':'true'}),lastM=-1,active=0;
   var COLS=Math.ceil(T/7);months.style.gridTemplateColumns='repeat('+COLS+',minmax(0,1fr))';
@@ -744,9 +746,10 @@ function viewToday(){
     tipOn(b,[fmt(d),desc]);grid.appendChild(b);
   })(i);}
   heat.appendChild(h('div'));heat.appendChild(months);heat.appendChild(days);heat.appendChild(grid);
-  withIndex(h('section',{class:'card b-3'},
+  withIndex(h('section',{class:'card b-4'},
     h('div',{class:'card-h'},h('h2',{text:weeksText(T)+' at a glance'}),h('span',{class:'aside',text:'Tap a day to see its plan'})),heat,
-    h('div',{class:'heat-foot'},h('span',null,cnt('active',active),active===1?' active day so far':' active days so far',nRest?', '+nRest+(nRest===1?' rest day':' rest days'):''),h('span',{class:'legend'},'Less',h('i'),h('i',{'data-l':'1'}),h('i',{'data-l':'2'}),h('i',{'data-l':'3'}),'More',h('i',{class:'rest'}),'Rest'))),2);
+    h('div',{class:'heat-foot'},h('span',null,cnt('active',active),active===1?' active day so far':' active days so far',nRest?', '+nRest+(nRest===1?' rest day':' rest days'):''),h('span',{class:'legend'},'Less',h('i'),h('i',{'data-l':'1'}),h('i',{'data-l':'2'}),h('i',{'data-l':'3'}),'More',h('i',{class:'rest'}),'Rest'))),0,bento2);
+  withIndex(levelEl,1,bento2);
 
   var sd=addDays(START,ui.selDay),sk=dkey(sd),day=state.log.days[sk]||{},ticked=tickedOn(sk);
   function stepCol(label,field,val,step,goal){return h('div',null,ring('r_'+field,val,goal,{label:label}),h('div',{class:'rlab',text:label}),stepper(label,val,step,function(v){logDay(sk,field,v);}));}
@@ -757,7 +760,7 @@ function viewToday(){
       stepCol('Hours','hours',Number(day.hours)||0,0.5,HOURS_DAY),
       h('div',null,ring('r_items',ticked,DAY_ITEMS,{label:'Items ticked'}),h('div',{class:'rlab',text:'Items ticked'}))),
     h('p',{class:'hint',text:'Ticked sheet problems count on their own. The stepper is for practice outside the sheet.'}),
-    h('div',{class:'focus-row'},h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(25);}},icon('timer'),'Focus 25 min'),h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(50);}},icon('timer'),'Focus 50 min'))),3);
+    h('div',{class:'focus-row'},h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(25);}},icon('timer'),'Focus 25 min'),h('button',{type:'button',class:'btn soft sm',onclick:function(){startFocus(50);}},icon('timer'),'Focus 50 min'))),1);
 
   var total=PROB_TOTAL,sv=problemsDone(),pc=paceAt(ci),exp=pc[1],diff=sv-pc[0];
   var paceEl=idx<0?h('span',{class:'aside',text:'Pace starts '+fmtShort(START)}):cph.id!=='prep'?h('span',{class:'aside',text:cph.name}):h('span',{class:'pace '+(diff>=0?'ahead':'behind')},icon(diff>=0?'zap':'flame'),Math.abs(diff)<=2?'On pace':(diff>0?diff+' ahead of pace':Math.abs(diff)+' behind pace'));
@@ -774,7 +777,7 @@ function viewToday(){
   var wk=appsThisWeek(cw);
   prog.appendChild(h('a',{href:'#applications'},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:'+tcol('applications')}),'Applications'),h('span',{class:'ct',text:state.apps.list.length+' sent, '+wk+' of '+APP_WEEKLY+' this week'}),
     h('div',{class:'bar',style:'--col:'+tcol('applications')},h('i',{style:'width:'+Math.min(100,wk/APP_WEEKLY*100)+'%'}))));
-  withIndex(h('section',{class:'card b-3'},h('div',{class:'card-h'},h('h2',{text:'Progress'}),paceEl),prog),4);
+  withIndex(h('section',{class:'card b-3'},h('div',{class:'card-h'},h('h2',{text:'Progress'}),paceEl),prog),2,bento2);
 
   var N=14,from=Math.max(0,ci-N+1),cols=h('div',{class:'cols'}),sumH=0,sumP=0,maxH=HOURS_DAY,rows=[];
   for(var q=from;q<=ci;q++){var kq=dkey(addDays(START,q)),dq=state.log.days[kq]||{},hh=Number(dq.hours)||0,pp=Number(dq.dsa)||0;sumH+=hh;sumP+=pp;if(hh>maxH)maxH=hh;rows.push([q,hh,pp]);}
@@ -784,7 +787,7 @@ function viewToday(){
     tipOn(col,[fmt(d),x[1]+' h · '+x[2]+(x[2]===1?' problem':' problems')]);cols.appendChild(col);});
   var chart=h('div',{class:'chart'},cols,h('div',{class:'ax'},h('span',{text:fmtShort(addDays(START,from))}),h('span',{text:'Hours per day'}),h('span',{text:fmtShort(addDays(START,ci))})));
   withIndex(idx<0?h('section',{class:'card b-3'},h('div',{class:'card-h'},h('h2',{text:'Hours per day'})),emptyState('timer','Your first two weeks will show here','Log hours on any day and this chart fills in, with the '+HOURS_DAY+'-hour goal marked.'))
-    :h('section',{class:'card b-3'},h('div',{class:'card-h'},h('h2',{text:'Last '+rows.length+(rows.length===1?' day':' days')}),h('span',{class:'aside'},cnt('sumH',sumH,1),' h · ',cnt('sumP',sumP),sumP===1?' problem':' problems')),chart),5);
+    :h('section',{class:'card b-3'},h('div',{class:'card-h'},h('h2',{text:'Last '+rows.length+(rows.length===1?' day':' days')}),h('span',{class:'aside'},cnt('sumH',sumH,1),' h · ',cnt('sumP',sumP),sumP===1?' problem':' problems')),chart),3,bento2);
   out.push(bento);
 
   var dueN=dueItems().length,queue=Object.keys(state.checks.revise).length;
@@ -819,6 +822,7 @@ function viewToday(){
   if(late)planCard.appendChild(h('p',{style:'margin:.75rem 0 0'},h('button',{type:'button',class:'link',text:ui.showLate?'Hide items from earlier days':'Show '+late+' open '+(late===1?'item':'items')+' from earlier days',onclick:function(){ui.showLate=!ui.showLate;render();}})));
   out.push(planCard);
 
+  out.push(bento2);
   out.push(h('div',{class:'sec'},h('h2',{text:'A '+HOURS_DAY+'-hour day'}),h('span',{class:'aside',text:'How the hours split'})));
   var splitCard=h('div',{class:'card split'}),selPh=phaseAt(sp)||nextPhase(sp)||PHASES[PHASES.length-1];
   (SPLITS[selPh.id]||SPLIT).forEach(function(s){splitCard.appendChild(h('a',{href:'#'+s[2]},h('i',{class:'dot',style:'--col:'+tcol(s[2])}),h('span',{class:'nm',text:s[0]}),h('span',{class:'ct',text:s[1]}),icon('right')));});
@@ -987,7 +991,7 @@ function viewReview(){
   for(k in state.checks.time){var f=find(k);if(f)timed.push({it:f.it,t:f.t,g:f.g,mins:state.checks.time[k],tg:target(f.it)});}
   out.push(h('div',{class:'page-head'},
     h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic'},icon('rotate')),'Review'),
-      h('p',{class:'sub',text:'What you mark with Revise comes back on a schedule: two days, then five, twelve and thirty, and graduates after four passes. Drills pull random questions from everything you have covered. Time your problem solving and your weak spots show up here.'})),
+      introP('review','What you mark with Revise comes back on a schedule: two days, then five, twelve and thirty, and graduates after four passes. Drills pull random questions from everything you have covered. Time your problem solving and your weak spots show up here.')),
     h('div',{class:'tools'},h('button',{type:'button',class:'btn sm',onclick:function(){startDrill(ui.drillScope==='all'?null:{track:ui.drillScope,label:TRACKS.filter(function(t){return t.id===ui.drillScope;})[0].name});}},icon('zap'),'Drill 10 questions'))));
   out.push(h('div',{class:'card'},h('div',{class:'kpis'},
     kpi('rv_due',due.length,'Due for review',due.length?'warn':null),kpi('rv_queue',all.length,'In the queue'),
@@ -1045,7 +1049,7 @@ function viewTrack(t){
   var dueWeek=0,over=0,rev=0;
   items.forEach(function(it){if(state.checks.done[it.id])return;if(it.w===cw)dueWeek++;if(it.w&&isLate(it,ci)&&dayIndex(now())>=0)over++;if(state.checks.revise[it.id])rev++;});
   out.push(h('div',{class:'page-head'},
-    h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol(t.id)},icon(META[t.id].icon)),t.name),h('p',{class:'sub',text:t.intro})),
+    h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol(t.id)},icon(META[t.id].icon)),t.name),introP(t.id,t.intro)),
     TRACK_LINKS[t.id]?h('div',{class:'tools'},TRACK_LINKS[t.id].map(function(l){return h('a',{class:'btn ghost sm',href:l[1],target:'_blank',rel:'noopener noreferrer'},l[0],icon('ext'));})):null));
   var ov=h('div',{class:'card ov'},
     ring('trk_'+t.id,c.done,c.total,{label:'Done',col:tcol(t.id),main:Math.round(c.total?c.done/c.total*100:0)+'%',small:c.done+' of '+c.total}),
@@ -1103,7 +1107,7 @@ function viewApps(){
   var out=[],cw=curWeek(),list=state.apps.list,wk=appsThisWeek(cw),mode=ui.appView||(window.innerWidth>=768?'board':'list');
   function cntf(fn){return list.filter(fn).length;}
   out.push(h('div',{class:'page-head'},
-    h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('applications')},icon('briefcase')),'Applications'),h('p',{class:'sub',text:'Aim for '+APP_WEEKLY+' targeted applications a week, referrals first. Drag a card between columns, or change its status, as each one moves.'})),
+    h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('applications')},icon('briefcase')),'Applications'),introP('apps','Aim for '+APP_WEEKLY+' targeted applications a week, referrals first. Drag a card between columns, or change its status, as each one moves.')),
     h('div',{class:'tools'},seg([['board','Board'],['list','List']],mode,function(v){ui.appView=v;render();},'View'))));
   out.push(h('div',{class:'card'},h('div',{class:'kpis'},
     kpi('a_total',list.length,'Sent in total'),kpi('a_week',wk+' of '+APP_WEEKLY,'Sent this week',wk>=APP_WEEKLY?'good':null),
@@ -1324,7 +1328,7 @@ function openExam(){
 function viewTests(){
   var out=[],due=testDue(),w,k;
   out.push(h('div',{class:'page-head'},h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),'Weekly tests'),
-    h('p',{class:'sub',text:'Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform. From 26 April the paper follows the roadmap: Python, JavaScript and Node questions and one sixty-minute build.'})),
+    introP('tests','Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform. From 26 April the paper follows the roadmap: Python, JavaScript and Node questions and one sixty-minute build.')),
     h('div',{class:'tools'},[['Exponent peer practice','https://www.tryexponent.com/practice'],['DSA mocks','https://www.tryexponent.com/practice/data-structures-and-algorithms-mock-interviews'],['System design mocks','https://www.tryexponent.com/practice/system-design-mock-interviews']].map(function(l){return h('a',{class:'btn ghost sm',href:l[1],target:'_blank',rel:'noopener noreferrer'},l[0],icon('ext'));}))));
   var sum=0,cnt_=0,per={};
   for(w=1;w<=WEEKS;w++){var rec=state.tests.weeks['w'+w];if(rec&&rec.done){var sc=testScore(w);sum+=sc.got/sc.max;cnt_++;}

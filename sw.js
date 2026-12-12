@@ -1,7 +1,7 @@
 /* Service worker: keeps a copy of the app so it opens offline and installs as an app.
    Same-origin files are fetched from the network first and the copy is refreshed on every successful fetch, so a new
    deploy shows up on the next load; the copy only answers when the network fails. Fonts are kept once fetched. */
-var CACHE='prep-shell-v1';
+var CACHE='prep-shell-v2';
 var SHELL=['./','index.html','app.css','app.js','plan.js','questions.js','db.js','cloud.js','firebase-config.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/maskable-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){});}));}).then(function(){return self.skipWaiting();}));
