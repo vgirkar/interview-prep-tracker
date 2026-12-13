@@ -22,23 +22,28 @@
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="topbar-in">
-      <a class="brand" href="#today">
-        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-        <span><b>Interview prep</b><small>14 Dec to 18 Jul</small></span>
-      </a>
-      <nav class="nav" id="nav" aria-label="Main"></nav>
-      <div class="topacts">
-        <div class="status" data-sync role="status">Connecting</div>
-        <button type="button" class="ibtn" data-search aria-label="Search and commands" title="Search and commands (Ctrl or Cmd K)"></button>
-        <button type="button" class="ibtn" data-theme-btn title="Switch theme"></button>
-        <button type="button" class="ibtn" data-settings aria-label="Settings" title="Settings"></button>
-        <div data-account hidden></div>
-      </div>
+    <a class="brand" href="#today">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span><b>Interview prep</b><small>14 Dec to 18 Jul</small></span>
+    </a>
+    <div class="topacts">
+      <div class="status" data-sync role="status">Connecting</div>
+      <button type="button" class="ibtn" data-search aria-label="Search and commands" title="Search and commands (Ctrl or Cmd K)"></button>
+      <button type="button" class="ibtn" data-theme-btn title="Switch theme"></button>
+      <button type="button" class="ibtn" data-settings aria-label="Settings" title="Settings"></button>
+      <div data-account hidden></div>
     </div>
   </header>
-  <nav class="tabs" id="tabs" aria-label="Main"></nav>
-  <main class="main" id="view"></main>
+  <div class="frame">
+    <aside class="side">
+      <nav class="nav" id="nav" aria-label="Sections"></nav>
+      <div class="side-foot">
+        <button type="button" class="collapse" data-collapse title="Collapse the sidebar"></button>
+      </div>
+    </aside>
+    <nav class="tabs" id="tabs" aria-label="Main"></nav>
+    <main class="main" id="view"></main>
+  </div>
 </div>
 <div class="overlay" id="overlay"></div>
 <div class="ftimer" id="ftimer" role="status" aria-live="polite"></div>

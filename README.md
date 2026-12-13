@@ -19,7 +19,8 @@ Open `index.html`, or deploy the folder to any static host. There is no build st
 
 ## Using it
 
-- The navigation bar: Today, Plan, Tracks, Review, Tests, Applications and Progress, with Settings behind the gear. On a phone the first four sit in the bottom bar and the rest under More.
+- Navigation, in the style of takeUforward’s prep hub: a top bar, then a grouped sidebar (Prep: Today, Plan, Progress; Practice: every track; the roadmap tracks; Review and Tests; Applications; Settings) that collapses to an icon rail, with the content filling the rest of the screen. On a phone the main sections sit in the bottom bar and the rest under More.
+- Track pages: the list fills the width with one line per item, like a sheet table, and the progress, counts and resources sit in a rail on the right on wide screens.
 - Today: the date, where you are in the plan, the plan for the day (or any day, with the day switcher) grouped by track and section, the log for that day with rings for problems, hours and items, and what is due for review.
 - Plan: the two phases on one bar, any week day by day, and how a six-hour day splits.
 - Tracks: a card per subject with its progress and what is due this week, then each track’s page with a sub-navigation across the tracks.
