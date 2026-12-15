@@ -12,7 +12,7 @@ function fmtShort(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'s
 function fmtLong(d){return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});}
 function now(){return new Date();}
 function curIdx(){return Math.max(0,Math.min(totalDays()-1,dayIndex(now())));}
-function curWeek(){return Math.floor(pd(curIdx())/7)+1;}
+function curWeek(){return Math.floor((pd(curIdx())+SKIP)/7)+1;}
 function weeksText(n){var w=Math.floor(n/7),d=n%7;return w+(w===1?' week':' weeks')+(d?' and '+d+(d===1?' day':' days'):'');}
 /* The calendar. A plan day is an index into the DAYS-day plan, written for six hours a day. A calendar day is days since
    START. Hours a day set the pace: at three hours a plan day takes two calendar days, at twelve two plan days fit in one.
@@ -36,13 +36,13 @@ function toggleRest(c){
   var end=fmtShort(addDays(START,totalDays()-1));
   toast(i>=0?'Rest day removed. The plan now ends '+end+'.':'Rest day on '+fmtShort(addDays(START,c))+'. Everything after it moves a day later, so the plan ends '+end+'.','moon');
 }
-function weekStart(w){return addDays(START,(w-1)*7);}
+function weekStart(w){return addDays(START,(w-1)*7-SKIP);}
 /* Phases: interview prep, a short break, then the full stack roadmap, all on one calendar. A plan day belongs to one
    phase or to the break; a week belongs to one phase; a phase's last week can be short, so its test sits on its last day. */
 function phaseAt(d){for(var i=0;i<PHASES.length;i++)if(d>=PHASES[i].from&&d<=PHASES[i].to)return PHASES[i];return null;}
 function phaseOfWeek(w){return PHW(w)||(w<PHASES[0].w0?PHASES[0]:PHASES[PHASES.length-1]);}
 function phaseEnd(w){var p=PHW(w);return p?p.to:DAYS-1;}
-function testDay(w){return Math.min(w*7-1,phaseEnd(w));}
+function testDay(w){return Math.min(w*7-1-SKIP,phaseEnd(w));}
 function testWeekOn(d){for(var w=1;w<=WEEKS;w++)if(testDay(w)===d)return w;return 0;}
 function nextPhase(d){return PHASES.filter(function(x){return x.from>d;})[0]||null;}
 function phaseLabel(d){var p=phaseAt(d);if(p)return p.short+' day '+(d-p.from+1)+' of '+(p.to-p.from+1);var nx=nextPhase(d);return nx?'Break until '+fmtShort(addDays(START,p2c(nx.from))):'Plan complete';}
@@ -54,7 +54,7 @@ function phasesText(){return PHASES.map(function(p,i){return (i?'then the ':'')+
 var LS='prep-tracker-v1';
 var DEFAULT_START=dkey(START),DEFAULT_HOURS=HOURS_DAY;
 // Earlier default start dates. A saved profile that still holds one of these never had a custom start, so it follows the current default.
-var OLD_STARTS=['2026-12-05','2026-12-07'];
+var OLD_STARTS=['2026-12-05','2026-12-07','2026-12-14'];
 var state={checks:{done:{},revise:{},notes:{},links:{},time:{},shaky:{}},log:{days:{},total:474,badges:{},pauses:[],drills:{sessions:0,asked:0,ok:0},reviews:{ok:0,shaky:0}},apps:{list:[]},custom:{items:[]},tests:{weeks:{}},profile:{start:DEFAULT_START,hours:DEFAULT_HOURS,name:'',email:''},mail:{email:'',tz:'',morning:false,evening:false,sent:{}}};
 var DOCS=['checks','log','apps','custom','tests','profile','mail'];
 function clone(x){return JSON.parse(JSON.stringify(x));}
@@ -74,7 +74,7 @@ function norm(name,d){
 }
 function applyProfile(){
   var p=state.profile,m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.start);
-  START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,14);
+  START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,16);
   HOURS_DAY=p.hours||DEFAULT_HOURS;
   DAY_DSA=Math.max(1,Math.round(4*HOURS_DAY/DEFAULT_HOURS));
   DAY_ITEMS=Math.max(1,Math.round(3*HOURS_DAY/DEFAULT_HOURS));
@@ -362,7 +362,7 @@ function streak(act){
   while(act[dkey(d)]){n++;d=addDays(d,-1);}
   return n;
 }
-function appsThisWeek(cw){return state.apps.list.filter(function(a){var n=dayIndex(new Date(a.date+'T00:00:00'));return n>=(cw-1)*7&&n<cw*7;}).length;}
+function appsThisWeek(cw){return state.apps.list.filter(function(a){var n=dayIndex(new Date(a.date+'T00:00:00'));return n>=(cw-1)*7-SKIP&&n<cw*7-SKIP;}).length;}
 function tickedOn(k){var n=0,id;for(id in state.checks.done)if(state.checks.done[id]===k&&!PROB_IDS[id])n++;return n;}
 function setDone(id,on,el){
   var r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null,f=find(id),name=f?f.it.t:id;
@@ -392,10 +392,11 @@ function logDay(sk,field,v,quiet){
 
 /* ---------- theme ---------- */
 var THEME_KEY='prep-theme';
-function getTheme(){try{var t=localStorage.getItem(THEME_KEY);return t==='light'||t==='dark'?t:'system';}catch(e){return 'system';}}
+function getTheme(){try{var t=localStorage.getItem(THEME_KEY);return t==='light'||t==='dark'||t==='system'?t:'dark';}catch(e){return 'dark';}}
 function applyTheme(t){
-  if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme');
-  try{if(t==='system')localStorage.removeItem(THEME_KEY);else localStorage.setItem(THEME_KEY,t);}catch(e){}
+  document.documentElement.setAttribute('data-theme',t);
+  try{localStorage.setItem(THEME_KEY,t);}catch(e){}
+  var dark=t==='dark'||(t==='system'&&!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)),tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.setAttribute('content',dark?'#101012':'#F4F4F6');
   updateThemeBtns();
 }
 function cycleTheme(){var t=getTheme(),n=t==='system'?'dark':t==='dark'?'light':'system';applyTheme(n);toast('Theme: '+(n==='system'?'follows your system':n),n==='dark'?'moon':n==='light'?'sun':'monitor');}
@@ -768,7 +769,7 @@ function dayPlan(){
     h('button',{type:'button',class:'ibtn','aria-label':'Next day',disabled:ui.selDay>=T-1,onclick:function(){ui.selDay++;render();}},icon('right')),
     h('button',{type:'button',class:'btn ghost sm',title:'A rest day has nothing planned. Everything from it onwards moves one day later.',onclick:function(){toggleRest(ui.selDay);}},icon('moon'),isRest(ui.selDay)?'Undo rest day':'Rest day'))));
   var sp=pd(ui.selDay),selRest=isRest(ui.selDay),spq=span(ui.selDay),spk=Math.ceil(spq[0]-1e-9),tw=testWeekOn(spk);
-  if(!selRest&&tw&&spk>=6&&spk<spq[1]-1e-9)out.push(h('div',{class:'card strip test'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{class:'txt'},'Weekly test day: test yourself on everything from week '+tw+'.'),h('a',{class:'btn soft sm',href:'#weekly-test',text:'Open the week '+tw+' test'})));
+  if(!selRest&&tw&&spk<spq[1]-1e-9)out.push(h('div',{class:'card strip test'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),h('span',{class:'txt'},'Weekly test day: test yourself on everything from week '+tw+'.'),h('a',{class:'btn soft sm',href:'#weekly-test',text:'Open the week '+tw+' test'})));
   var dir=ui.lastSel!=null&&ui.lastSel!==ui.selDay?(ui.selDay>ui.lastSel?' swap-f':' swap-b'):'';ui.lastSel=ui.selDay;
   var planCard=h('div',{class:'card plan'+dir}),any=false,late=0;
   function gkey(it){return it.p?'s|'+it.sec:'g|'+(BY_ID[it.id]?BY_ID[it.id].g.name:'');}
@@ -785,7 +786,7 @@ function dayPlan(){
     list.forEach(function(it){var k=gkey(it);if(subs&&k!==lastKey){lastKey=k;var nm=gname(it);if(nm)planCard.appendChild(h('div',{class:'subh',text:nm}));}planCard.appendChild(itemRow(it,t,cw,false));});
   });
   if(selRest)planCard.insertBefore(emptyState('moon','Rest day','Nothing is planned for '+fmt(sd)+'. Everything from here moved one day later, and the plan now ends '+endS+'.'),planCard.firstChild);
-  else if(!any){var planned=0;TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&onDay(it,ui.selDay))planned++;});});var testToday=tw&&spk>=6&&spk<spq[1]-1e-9,laterNote=late?' Earlier days still have open items.':'';
+  else if(!any){var planned=0;TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&onDay(it,ui.selDay))planned++;});});var testToday=tw&&spk<spq[1]-1e-9,laterNote=late?' Earlier days still have open items.':'';
     planCard.appendChild(!planned&&testToday?emptyState('clipboard','Test day, then rest','The weekly test is the only thing planned for this day.'+laterNote):!planned?emptyState('sparkle','Nothing planned','A free day. Use it to catch up, or rest.'+laterNote):emptyState(late?'check':'sparkle',late?'All done for this day':'Nothing planned',late?'Everything planned for this day is ticked. Earlier days still have open items.':'A free day. Use it to catch up, or rest.'));}
   if(late)planCard.appendChild(h('p',{style:'margin:.75rem 0 0'},h('button',{type:'button',class:'link',text:ui.showLate?'Hide items from earlier days':'Show '+late+' open '+(late===1?'item':'items')+' from earlier days',onclick:function(){ui.showLate=!ui.showLate;render();}})));
   out.push(planCard);
@@ -819,14 +820,14 @@ function viewPlan(){
       h('div',{class:'bar',style:'--col:'+col},h('i',{style:'width:'+(done/len*100)+'%'}))));});
   out.push(h('section',{class:'card'},h('div',{class:'card-h'},h('h2',{text:idx<0?'Starts '+fmt(START):idx>=T?'Plan complete':rest?'Rest day, '+phaseLabel(tp)+' moves to tomorrow':phaseLabel(tp)}),h('span',{class:'aside',text:idx<0?weeksText(T)+', to '+endS:idx>=T?'Ended '+endS:(T-1-ci)+' days to go, '+weekLabel(cw).toLowerCase()})),
     h('div',{class:'track'},h('i',{style:'width:'+pct+'%'})),h('div',{class:'trackl'},h('span',{text:fmtShort(START)}),h('span',{text:pct+'% of the plan'}),h('span',{text:endS})),phases));
-  var w=ui.selWeek,w0=(w-1)*7,w6=Math.min(DAYS-1,w0+6);
+  var w=ui.selWeek,w0=(w-1)*7-SKIP,w6=Math.min(DAYS-1,w0+6);
   out.push(h('div',{class:'sec'},h('h2',{text:'Week '+w+', day by day'}),h('div',{class:'dayswitch'},
     h('button',{type:'button',class:'ibtn','aria-label':'Previous week',disabled:w<=1,onclick:function(){ui.selWeek--;render();}},icon('left')),
     w!==cw?h('button',{type:'button',class:'btn ghost sm',text:'This week',onclick:function(){ui.selWeek=cw;render();}}):null,
     h('button',{type:'button',class:'ibtn','aria-label':'Next week',disabled:w>=WEEKS,onclick:function(){ui.selWeek++;render();}},icon('right')),
-    h('span',{class:'aside',text:weekLabel(w)+', '+fmtShort(addDays(START,p2c(w0)))+' to '+fmtShort(addDays(START,p2cEnd(w6)))}))));
+    h('span',{class:'aside',text:weekLabel(w)+', '+fmtShort(addDays(START,p2c(Math.max(0,w0))))+' to '+fmtShort(addDays(START,p2cEnd(w6)))}))));
   for(var wd=0;wd<7;wd++){(function(di){
-    if(di>DAYS-1)return;
+    if(di<0||di>DAYS-1)return;
     var rows=[],dn=0;
     TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&it.d===di){rows.push([it,t]);if(state.checks.done[it.id])dn++;}});});
     var key='day|'+di;
@@ -877,15 +878,16 @@ function viewProgress(){
   function withIndex(el,i){el.style.setProperty('--i',i);bento.appendChild(el);}
 
   var heat=h('div',{class:'heat'+(ui.calShown?'':' intro')}),months=h('div',{class:'months','aria-hidden':'true'}),lastM=-1;
-  var COLS=Math.ceil(T/7);months.style.gridTemplateColumns='repeat('+COLS+',minmax(0,1fr))';
-  for(var c=0;c<COLS;c++){var md=addDays(START,c*7);if(md.getMonth()!==lastM){lastM=md.getMonth();months.appendChild(h('span',{style:'grid-column:'+(c+1),text:md.toLocaleDateString('en-GB',{month:'short'})}));}}
-  var days=h('div',{class:'days','aria-hidden':'true'});for(var r=0;r<7;r++)days.appendChild(h('span',{text:addDays(START,r).toLocaleDateString('en-GB',{weekday:'short'}).slice(0,3)}));
+  var COLS=Math.ceil((T+SKIP)/7);months.style.gridTemplateColumns='repeat('+COLS+',minmax(0,1fr))';
+  for(var c=0;c<COLS;c++){var md=addDays(START,c*7-SKIP);if(md.getMonth()!==lastM){lastM=md.getMonth();months.appendChild(h('span',{style:'grid-column:'+(c+1),text:md.toLocaleDateString('en-GB',{month:'short'})}));}}
+  var days=h('div',{class:'days','aria-hidden':'true'});for(var r=0;r<7;r++)days.appendChild(h('span',{text:addDays(START,r-SKIP).toLocaleDateString('en-GB',{weekday:'short'}).slice(0,3)}));
   var grid=h('div',{class:'grid',role:'group','aria-label':'The whole plan, one square per day'});
+  for(var s=0;s<SKIP;s++)grid.appendChild(h('span',{class:'cell pad','aria-hidden':'true'}));
   for(var i=0;i<T;i++){(function(i){
     var d=addDays(START,i),kk=dkey(d),a=act[kk]||0,l=a===0?0:a<3?1:a<6?2:3,dl=state.log.days[kk]||{},tk=tickedOn(kk),rs=isRest(i);
     var np=problemsDoneOn(kk)+(Number(dl.dsa)||0);
     var desc=(rs?'Rest day'+(a?' · ':''):'')+(a?[np+(np===1?' problem':' problems'),(Number(dl.hours)||0)+' h',tk+(tk===1?' item':' items')].join(' · '):rs?'':i>idx?'Not yet':'Nothing logged');
-    var b=h('button',{type:'button',class:'cell'+(rs?' rest':'')+(i===ci&&idx>=0&&idx<T?' today':''),style:'--c:'+Math.floor(i/7),'data-l':String(l),'aria-label':fmt(d)+', '+desc+'. Open its plan.',onclick:function(){ui.selDay=i;location.hash='today';}});
+    var b=h('button',{type:'button',class:'cell'+(rs?' rest':'')+(i===ci&&idx>=0&&idx<T?' today':''),style:'--c:'+Math.floor((i+SKIP)/7),'data-l':String(l),'aria-label':fmt(d)+', '+desc+'. Open its plan.',onclick:function(){ui.selDay=i;location.hash='today';}});
     tipOn(b,[fmt(d),desc]);grid.appendChild(b);
   })(i);}
   heat.appendChild(h('div'));heat.appendChild(months);heat.appendChild(days);heat.appendChild(grid);
@@ -907,7 +909,7 @@ function viewProgress(){
     if(t.id==='dsa'||t.phase!==cph.id)return;
     prog.appendChild(h('a',{href:'#'+t.id},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:'+tcol(t.id)}),t.name),h('span',{class:'ct',text:c.done+' of '+c.total}),
       h('div',{class:'bar',style:'--col:'+tcol(t.id)},h('i',{style:'width:'+(c.total?c.done/c.total*100:0)+'%'}))));});
-  var hw=0,wc0=p2c((cw-1)*7),wc1=p2cEnd(cw*7-1),wgoal=0;for(var j=wc0;j<=wc1;j++){if(isRest(j))continue;wgoal+=HOURS_DAY;var dd=state.log.days[dkey(addDays(START,j))];if(dd)hw+=Number(dd.hours)||0;}
+  var hw=0,wc0=p2c(Math.max(0,(cw-1)*7-SKIP)),wc1=p2cEnd(cw*7-1-SKIP),wgoal=0;for(var j=wc0;j<=wc1;j++){if(isRest(j))continue;wgoal+=HOURS_DAY;var dd=state.log.days[dkey(addDays(START,j))];if(dd)hw+=Number(dd.hours)||0;}
   prog.appendChild(h('a',{href:'#today'},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:var(--warn-fill)'}),'Hours this week'),h('span',{class:'ct',text:hw+' of '+wgoal}),
     h('div',{class:'bar',style:'--col:var(--warn-fill)'},h('i',{style:'width:'+Math.min(100,wgoal?hw/wgoal*100:0)+'%'}))));
   var wk=appsThisWeek(cw);
@@ -1684,7 +1686,7 @@ function viewSettings(){
     cloudState==='in'?settingRow('Daily emails','A morning plan at 7 and an evening reminder at 21, in your timezone ('+mailTz()+'), to '+(account.email||'your account email')+'.',h('div',{style:'display:grid;gap:.4rem'},mailToggle('morning','Morning plan'),mailToggle('evening','Evening reminder')))
       :cloudState==='out'?settingRow('Daily emails','Sign in to get a morning plan and an evening reminder by email.'):null));
   out.push(h('section',{class:'card rows'},h('h2',{class:'card-t',text:'Appearance'}),
-    settingRow('Theme','Follow your system, or pick one.',seg([['system','System'],['light','Light'],['dark','Dark']],getTheme(),function(v){applyTheme(v);render();},'Theme'))));
+    settingRow('Theme','Dark is the default. Pick light, or follow your system.',seg([['system','System'],['light','Light'],['dark','Dark']],getTheme(),function(v){applyTheme(v);render();},'Theme'))));
   var file=h('input',{type:'file',accept:'application/json,.json',class:'vh',id:'importFile',onchange:function(e){if(e.target.files[0])importBackup(e.target.files[0]);}});
   out.push(h('section',{class:'card rows'},h('h2',{class:'card-t',text:'Your data'}),
     settingRow('Back up your progress','Download a JSON file with every tick, log, application and test score.',h('button',{type:'button',class:'btn ghost sm',onclick:exportBackup},icon('download'),'Export')),

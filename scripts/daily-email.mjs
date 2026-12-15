@@ -35,15 +35,15 @@ const a = planSrc.indexOf('/* ---------- plan ---------- */');
 const b = planSrc.indexOf('/* ---------- dates ---------- */');
 if (a < 0 || b < 0) throw new Error('Plan section not found in plan.js');
 const ctx = {};
-vm.runInNewContext(planSrc.slice(a, b) + '\nthis.out={TRACKS,LINKS,START,DAYS,SPLIT,SPLITS,PHASES,HOURS_DAY};', ctx);
-const { TRACKS, LINKS, DAYS, SPLIT, SPLITS, PHASES } = ctx.out;
+vm.runInNewContext(planSrc.slice(a, b) + '\nthis.out={TRACKS,LINKS,START,SKIP,DAYS,SPLIT,SPLITS,PHASES,HOURS_DAY};', ctx);
+const { TRACKS, LINKS, SKIP, DAYS, SPLIT, SPLITS, PHASES } = ctx.out;
 // A plan day belongs to one phase (interview prep, then the full stack roadmap) or to the break between them.
 const phaseOf = (day) => PHASES.find((p) => day >= p.from && day <= p.to) || null;
 const dayText = (day) => { const p = phaseOf(day); return p ? `${p.short} day ${day - p.from + 1} of ${p.to - p.from + 1}` : 'Break'; };
-const weekText = (day) => { const p = phaseOf(day), w = Math.floor(day / 7) + 1; return p ? `${p.short} week ${w - p.w0 + 1} of ${p.w1 - p.w0 + 1}` : 'A break between the two phases'; };
+const weekText = (day) => { const p = phaseOf(day), w = Math.floor((day + SKIP) / 7) + 1; return p ? `${p.short} week ${w - p.w0 + 1} of ${p.w1 - p.w0 + 1}` : 'A break between the two phases'; };
 const DEFAULT_HOURS = ctx.out.HOURS_DAY;
 const DEFAULT_START = isoOf(ctx.out.START.getFullYear(), ctx.out.START.getMonth() + 1, ctx.out.START.getDate());
-const OLD_STARTS = ['2026-12-05', '2026-12-07']; // earlier defaults: a profile still holding one follows the current default, as the site does
+const OLD_STARTS = ['2026-12-05', '2026-12-07', '2026-12-14']; // earlier defaults: a profile still holding one follows the current default, as the site does
 
 /* ---------- dates: calendar days since the start, plan days into the plan, rest days in between ---------- */
 function isoOf(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
@@ -114,7 +114,7 @@ function buildFor(person, mode, todayIso) {
   }).join('')}</ul>`).join('');
   const ph = phaseOf(day);
   // The weekly test falls on the last day of each plan week (or the phase's last day): Sunday carries nothing else.
-  const week = Math.floor(day / 7) + 1, testDay = ph ? Math.min(week * 7 - 1, ph.to) : -1;
+  const week = Math.floor((day + SKIP) / 7) + 1, testDay = ph ? Math.min(week * 7 - 1 - SKIP, ph.to) : -1;
   const test = day === testDay ? `<p style="margin:12px 0 0"><b>Weekly test day.</b> The paper for week ${week} is on the Weekly tests page, one question at a time${ph && ph.id === 'prep' ? ', about three and a half hours' : ''}. Then rest.</p>` : '';
   const split = ((ph && SPLITS[ph.id]) || SPLIT).map((s) => `<li>${esc(s[0])}: ${esc(s[1])}</li>`).join('');
   const rest = pauses.length || hours !== DEFAULT_HOURS ? ` (${hours} hours a day${pauses.length ? `, ${pauses.length} rest ${pauses.length === 1 ? 'day' : 'days'}` : ''}, the plan ends ${esc(label(isoShift(person.start, total - 1)))})` : '';

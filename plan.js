@@ -3,18 +3,20 @@
 // between the two markers below to build the morning and evening emails.
 
 /* ---------- plan ---------- */
-// Two phases on one calendar, 217 days from 14 December 2026 to 18 July 2027.
-// Interview prep, days 0 to 128 (weeks 1 to 19): 18 full weeks and three final days to Wednesday 21 April, written for
+// Two phases on one calendar, 215 days from Wednesday 16 December 2026 to Sunday 18 July 2027. The plan is written in
+// Monday-to-Sunday weeks and starts SKIP days into its first week, so week 1 runs Wednesday to Sunday and the items written
+// for its Monday and Tuesday spread over the days it has; every later week is a full week and no later date moves.
+// Interview prep, days 0 to 126 (weeks 1 to 19): 18 weeks and a day to Wednesday 21 April, written for
 // six hours a day Monday to Friday, about five on Saturday, and nothing on Sunday but the weekly test. One item per slot
 // per day: design or LLD, an AI item, a data item, and a behavioural or applications slot. The last 45 minutes of Wednesday are
 // a code round, comprehension in even weeks and the AI debugging round in odd weeks. The A2Z problems run to the
 // end of week 16, spread over Monday to Saturday with a light Saturday and Sunday free (DSA_DAYS is the sheet's span);
 // weeks 17 and 18 revise and mock every track, the last three days are the final pass. Extras that do not fit a week are unscheduled and sit at the end of their track.
-// The full stack roadmap, days 133 to 216 (weeks 20 to 31), after a four-day break: Monday 26 April to Sunday 18 July.
+// The full stack roadmap, days 131 to 214 (weeks 20 to 31), after a four-day break: Monday 26 April to Sunday 18 July.
 // Items are written with a raw week; WMAP maps it to a plan week and is the identity now.
-var START=new Date(2026,11,14), DAYS=217, WEEKS=31, DSA_DAYS=112, MS=86400000;
+var START=new Date(2026,11,16), SKIP=2, DAYS=217-SKIP, WEEKS=31, DSA_DAYS=112-SKIP, MS=86400000;
 var WMAP=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31];
-var PHASES=[{id:'prep',name:'Interview prep',short:'Prep',from:0,to:128,w0:1,w1:19},{id:'stack',name:'Full stack roadmap',short:'Full stack',from:133,to:216,w0:20,w1:31}];
+var PHASES=[{id:'prep',name:'Interview prep',short:'Prep',from:0,to:128-SKIP,w0:1,w1:19},{id:'stack',name:'Full stack roadmap',short:'Full stack',from:133-SKIP,to:216-SKIP,w0:20,w1:31}];
 function PHW(w){for(var i=0;i<PHASES.length;i++)if(w>=PHASES[i].w0&&w<=PHASES[i].w1)return PHASES[i];return null;}
 function I(id,t,w,day){var it={id:id,t:t,w:WMAP[w]};if(day!=null)it.day=day;return it;}
 function G(name,items){return {name:name,items:items};}
@@ -154,7 +156,7 @@ var TRACKS=[
  G('Your own deployments',[I('k40','The EC2 fleet: sizing, memory limits, restarts, backups',10),I('k41','The serverless finance pipeline: Lambda limits and deploys',11),I('k42','The marketplace agent on GKE: one pod, four containers',12),I('k43','Alerting, IAM, secrets, costs and EU residency, across everything',13),I('k44','Your deployment stories, retold in two minutes each',15)]),
  G('Practice',[I('k50','Revision: Docker and Kubernetes, answered aloud',16),I('k51','Revision: AWS and GCP, answered aloud',17),I('k52','Cloud mock interview',18),I('k53','Final: service map and stories, aloud',19)])
 ]},
-{id:'ml',name:'ML and data stack',intro:'Classic machine learning and the Python data stack, which every AI engineer interview still asks about, plus the SQL and PySpark that data rounds test. Forty-five minutes a day from 14 December: NumPy, pandas, the concepts behind the models, scikit-learn and PyTorch on Monday, Tuesday and Thursday, SQL every Wednesday and PySpark every Friday.',groups:[
+{id:'ml',name:'ML and data stack',intro:'Classic machine learning and the Python data stack, which every AI engineer interview still asks about, plus the SQL and PySpark that data rounds test. Forty-five minutes a day from 16 December: NumPy, pandas, the concepts behind the models, scikit-learn and PyTorch on Monday, Tuesday and Thursday, SQL every Wednesday and PySpark every Friday.',groups:[
  G('NumPy',[I('ml01','Arrays, dtypes, shape and strides: why NumPy is fast and when it is not',1),I('ml02','Indexing, slicing, boolean masks and fancy indexing: views versus copies',1),I('ml03','Broadcasting and vectorisation: replace the loop',1),I('ml04','Linear algebra, einsum, the random Generator API and floating point traps',2)]),
  G('pandas',[I('ml10','Series and DataFrame: the index, dtypes, loc and iloc',2),I('ml11','Loading data: CSV, Parquet, SQL and JSON, and the dtype decisions',2),I('ml12','Cleaning: missing values, duplicates, strings, categoricals and dates',3),I('ml13','Reshaping: groupby, agg, transform, pivot, melt, merge and join',3),I('ml14','Time series: DatetimeIndex, resample, rolling windows, time zones',3),I('ml15','Performance: vectorised ops, avoiding apply, chunking, Arrow-backed dtypes, and when to reach for Polars',4)]),
  G('Visualisation',[I('ml20','Matplotlib and Seaborn: the Axes API, distributions, relationships, saving a figure',4),I('ml21','Charts that answer a question: choosing the form and labelling honestly',4)]),
@@ -258,32 +260,41 @@ TRACKS.forEach(function(t){t.groups.forEach(function(g){
   var q=g.name in QGROUP?QGROUP[g.name]:QTRACK[t.id],topic=g.name.indexOf('Step ')===0?g.name.split(': ').slice(1).join(': ')+' ':'';
   g.items.forEach(function(it){if(it.p){it.full=topic.trim()+', '+it.secName.charAt(0).toLowerCase()+it.secName.slice(1)+' – '+it.t;it.q='Striver A2Z '+it.t;return;}if(topic)it.full=topic+'– '+it.t.charAt(0).toLowerCase()+it.t.slice(1);it.q=q&&!NOQ[it.id]?q[0]+topic+it.t+q[1]:'';});
 });});
-// Day of the week for each track's items, 0 = Monday (the plan starts on a Monday): machine coding, the live assignment
-// and mock interviews on Saturday, system design on Tuesday and Thursday, LLD on Monday, Wednesday and Friday, AI rounds
-// and the behavioural slot on weekdays, cloud on Saturday first and then Wednesday, and nothing on Sunday but the weekly
-// test. An item can also name its own weekday as the fourth argument of I: SQL on Wednesday, PySpark on Friday.
+// Day of the week for each track's items, 0 = Monday (the plan's weeks run Monday to Sunday): machine coding, the live
+// assignment and mock interviews on Saturday, system design on Tuesday and Thursday, LLD on Monday, Wednesday and Friday,
+// AI rounds and the behavioural slot on weekdays, cloud on Saturday first and then Wednesday, and nothing on Sunday but the
+// weekly test. An item can also name its own weekday as the fourth argument of I: SQL on Wednesday, PySpark on Friday.
 // Sheet problems spread over Monday to Saturday in a 3:3:3:3:3:1 ratio: three hours a day in the week, an hour on Saturday.
+// The plan starts SKIP days into week 1, so that week's items spread over the days it has: their usual weekdays where those
+// exist, then the nearest free weekdays, so a short week keeps its shape as far as it can.
 var DSAW=[3,3,3,3,3,1];
 var DAYSETS={'system-design':[1,3],'lld':[0,2,4],'behavioural':[0,1,3,4],'ai':[0,1,2,3,4],'cloud':[5,2],'py':[0,1,2,3,4,5],'js':[0,1,2,3,4,5],'node':[0,1,2,3,4,5],'ml':[0,1,3]};
 TRACKS.forEach(function(t){
-  var byWeek={};
+  var byWeek={},used={};
   t.groups.forEach(function(g){g.items.forEach(function(it){
-    var base=(it.w-1)*7;
-    if(g.name.indexOf('Machine coding')===0){it.d0=it.d=base+5;return;}
-    if(g.name==='Mock interviews'){it.d0=it.d=base+5;return;}
-    if(g.name==='Code comprehension'){it.d0=it.d=base+2;return;}
-    if(g.name.indexOf('Live assignment')===0){it.d0=it.d=base+5;return;}
+    var base=(it.w-1)*7-SKIP;
+    if(g.name.indexOf('Machine coding')===0){it.d0=it.d=Math.max(0,base+5);return;}
+    if(g.name==='Mock interviews'){it.d0=it.d=Math.max(0,base+5);return;}
+    if(g.name==='Code comprehension'){it.d0=it.d=Math.max(0,base+2);return;}
+    if(g.name.indexOf('Live assignment')===0){it.d0=it.d=Math.max(0,base+5);return;}
     if(!it.w)return;
-    if(it.day!=null){it.d0=it.d=base+it.day;return;}
-    if(t.id==='dsa'&&!it.p){it.d0=base;it.d=base+5;return;}
-    if(/capstone/i.test(g.name)){it.d0=base;it.d=base+5;return;}
+    if(it.day!=null&&base+it.day>=0){it.d0=it.d=base+it.day;(used[it.w]=used[it.w]||{})[it.day]=1;return;}
+    if(t.id==='dsa'&&!it.p){it.d0=Math.max(0,base);it.d=Math.max(0,base+5);return;}
+    if(/capstone/i.test(g.name)){it.d0=Math.max(0,base);it.d=Math.max(0,base+5);return;}
     (byWeek[it.w]=byWeek[it.w]||[]).push(it);
   });});
   Object.keys(byWeek).forEach(function(w){
-    var list=byWeek[w],n=list.length,base=(w-1)*7,set=DAYSETS[t.id];
+    var list=byWeek[w],n=list.length,base=(w-1)*7-SKIP,set=DAYSETS[t.id];
+    if(set){var orig=set,x;set=set.filter(function(d){return base+d>=0;});
+      if(set.length<orig.length&&set.length<n){var taken=used[w]||{},cand=[];
+        for(x=0;x<6;x++)if(base+x>=0&&set.indexOf(x)<0&&!taken[x])cand.push(x);
+        for(x=0;x<6;x++)if(base+x>=0&&set.indexOf(x)<0&&taken[x])cand.push(x);
+        while(set.length<n&&cand.length)set.push(cand.shift());
+        set.sort(function(a,b){return a-b;});}}
+    var wts=DSAW.map(function(x,d){return base+d>=0?x:0;}),tot=wts.reduce(function(a,b){return a+b;},0);
     list.forEach(function(it,k){
       if(set){it.d0=it.d=base+set[Math.floor(k*set.length/n)];}
-      else{var pos=k*16/n,acc=0,dd=0;while(dd<5&&pos>=acc+DSAW[dd]-1e-9){acc+=DSAW[dd];dd++;}it.d0=it.d=base+dd;}
+      else{var pos=k*tot/n,acc=0,dd=0;while(dd<5&&pos>=acc+wts[dd]-1e-9){acc+=wts[dd];dd++;}it.d0=it.d=Math.max(0,base+dd);}
     });
   });
 });
