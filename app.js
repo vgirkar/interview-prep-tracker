@@ -12,7 +12,7 @@ function fmtShort(d){return d.toLocaleDateString('en-GB',{day:'numeric',month:'s
 function fmtLong(d){return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});}
 function now(){return new Date();}
 function curIdx(){return Math.max(0,Math.min(totalDays()-1,dayIndex(now())));}
-function curWeek(){return Math.floor((pd(curIdx())+SKIP)/7)+1;}
+function curWeek(){return weekOf(pd(curIdx()));}
 function weeksText(n){var w=Math.floor(n/7),d=n%7;return w+(w===1?' week':' weeks')+(d?' and '+d+(d===1?' day':' days'):'');}
 /* The calendar. A plan day is an index into the DAYS-day plan, written for six hours a day. A calendar day is days since
    START. Hours a day set the pace: at three hours a plan day takes two calendar days, at twelve two plan days fit in one.
@@ -36,13 +36,13 @@ function toggleRest(c){
   var end=fmtShort(addDays(START,totalDays()-1));
   toast(i>=0?'Rest day removed. The plan now ends '+end+'.':'Rest day on '+fmtShort(addDays(START,c))+'. Everything after it moves a day later, so the plan ends '+end+'.','moon');
 }
-function weekStart(w){return addDays(START,(w-1)*7-SKIP);}
+function weekStart(w){return addDays(START,wStart(w));}
 /* Phases: interview prep, a short break, then the full stack roadmap, all on one calendar. A plan day belongs to one
    phase or to the break; a week belongs to one phase; a phase's last week can be short, so its test sits on its last day. */
 function phaseAt(d){for(var i=0;i<PHASES.length;i++)if(d>=PHASES[i].from&&d<=PHASES[i].to)return PHASES[i];return null;}
 function phaseOfWeek(w){return PHW(w)||(w<PHASES[0].w0?PHASES[0]:PHASES[PHASES.length-1]);}
 function phaseEnd(w){var p=PHW(w);return p?p.to:DAYS-1;}
-function testDay(w){return Math.min(w*7-1-SKIP,phaseEnd(w));}
+function testDay(w){return Math.min(wEnd(w),phaseEnd(w));}
 function testWeekOn(d){for(var w=1;w<=WEEKS;w++)if(testDay(w)===d)return w;return 0;}
 function nextPhase(d){return PHASES.filter(function(x){return x.from>d;})[0]||null;}
 function phaseLabel(d){var p=phaseAt(d);if(p)return p.short+' day '+(d-p.from+1)+' of '+(p.to-p.from+1);var nx=nextPhase(d);return nx?'Break until '+fmtShort(addDays(START,p2c(nx.from))):'Plan complete';}
@@ -362,7 +362,7 @@ function streak(act){
   while(act[dkey(d)]){n++;d=addDays(d,-1);}
   return n;
 }
-function appsThisWeek(cw){return state.apps.list.filter(function(a){var n=dayIndex(new Date(a.date+'T00:00:00'));return n>=(cw-1)*7-SKIP&&n<cw*7-SKIP;}).length;}
+function appsThisWeek(cw){return state.apps.list.filter(function(a){var n=dayIndex(new Date(a.date+'T00:00:00'));return n>=wStart(cw)&&n<=wEnd(cw);}).length;}
 function tickedOn(k){var n=0,id;for(id in state.checks.done)if(state.checks.done[id]===k&&!PROB_IDS[id])n++;return n;}
 function setDone(id,on,el){
   var r=el&&el.getBoundingClientRect?el.getBoundingClientRect():null,f=find(id),name=f?f.it.t:id;
@@ -820,19 +820,18 @@ function viewPlan(){
       h('div',{class:'bar',style:'--col:'+col},h('i',{style:'width:'+(done/len*100)+'%'}))));});
   out.push(h('section',{class:'card'},h('div',{class:'card-h'},h('h2',{text:idx<0?'Starts '+fmt(START):idx>=T?'Plan complete':rest?'Rest day, '+phaseLabel(tp)+' moves to tomorrow':phaseLabel(tp)}),h('span',{class:'aside',text:idx<0?weeksText(T)+', to '+endS:idx>=T?'Ended '+endS:(T-1-ci)+' days to go, '+weekLabel(cw).toLowerCase()})),
     h('div',{class:'track'},h('i',{style:'width:'+pct+'%'})),h('div',{class:'trackl'},h('span',{text:fmtShort(START)}),h('span',{text:pct+'% of the plan'}),h('span',{text:endS})),phases));
-  var w=ui.selWeek,w0=(w-1)*7-SKIP,w6=Math.min(DAYS-1,w0+6);
+  var w=ui.selWeek,w0=wStart(w),w6=Math.min(DAYS-1,wEnd(w));
   out.push(h('div',{class:'sec'},h('h2',{text:'Week '+w+', day by day'}),h('div',{class:'dayswitch'},
     h('button',{type:'button',class:'ibtn','aria-label':'Previous week',disabled:w<=1,onclick:function(){ui.selWeek--;render();}},icon('left')),
     w!==cw?h('button',{type:'button',class:'btn ghost sm',text:'This week',onclick:function(){ui.selWeek=cw;render();}}):null,
     h('button',{type:'button',class:'ibtn','aria-label':'Next week',disabled:w>=WEEKS,onclick:function(){ui.selWeek++;render();}},icon('right')),
-    h('span',{class:'aside',text:weekLabel(w)+', '+fmtShort(addDays(START,p2c(Math.max(0,w0))))+' to '+fmtShort(addDays(START,p2cEnd(w6)))}))));
-  for(var wd=0;wd<7;wd++){(function(di){
-    if(di<0||di>DAYS-1)return;
+    h('span',{class:'aside',text:weekLabel(w)+', '+fmtShort(addDays(START,p2c(w0)))+' to '+fmtShort(addDays(START,p2cEnd(w6)))}))));
+  for(var wd=w0;wd<=w6;wd++){(function(di){
     var rows=[],dn=0;
     TRACKS.forEach(function(t){allItems(t).forEach(function(it){if(it.w&&it.d===di){rows.push([it,t]);if(state.checks.done[it.id])dn++;}});});
     var key='day|'+di;
     out.push(groupDetails(key,fmt(addDays(START,p2c(di)))+(p2c(di)===ci&&idx>=0&&idx<T?', today':''),dn,rows.length,rows.map(function(x){return itemRow(x[0],x[1],cw,true,'_w');}),{open:!!ui.open[key],emptyLabel:testDay(w)===di?'Weekly test day':!phaseAt(di)?'Break':'Catch-up day'}));
-  })(w0+wd);}
+  })(wd);}
   var sp0=phaseAt(w0)||nextPhase(w0)||PHASES[PHASES.length-1];
   out.push(h('div',{class:'sec'},h('h2',{text:'A '+HOURS_DAY+'-hour day'}),h('span',{class:'aside',text:'How the hours split in the '+sp0.name.toLowerCase()})));
   out.push(splitCard(sp0));
@@ -909,7 +908,7 @@ function viewProgress(){
     if(t.id==='dsa'||t.phase!==cph.id)return;
     prog.appendChild(h('a',{href:'#'+t.id},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:'+tcol(t.id)}),t.name),h('span',{class:'ct',text:c.done+' of '+c.total}),
       h('div',{class:'bar',style:'--col:'+tcol(t.id)},h('i',{style:'width:'+(c.total?c.done/c.total*100:0)+'%'}))));});
-  var hw=0,wc0=p2c(Math.max(0,(cw-1)*7-SKIP)),wc1=p2cEnd(cw*7-1-SKIP),wgoal=0;for(var j=wc0;j<=wc1;j++){if(isRest(j))continue;wgoal+=HOURS_DAY;var dd=state.log.days[dkey(addDays(START,j))];if(dd)hw+=Number(dd.hours)||0;}
+  var hw=0,wc0=p2c(wStart(cw)),wc1=p2cEnd(wEnd(cw)),wgoal=0;for(var j=wc0;j<=wc1;j++){if(isRest(j))continue;wgoal+=HOURS_DAY;var dd=state.log.days[dkey(addDays(START,j))];if(dd)hw+=Number(dd.hours)||0;}
   prog.appendChild(h('a',{href:'#today'},h('span',{class:'nm'},h('i',{class:'dot',style:'--col:var(--warn-fill)'}),'Hours this week'),h('span',{class:'ct',text:hw+' of '+wgoal}),
     h('div',{class:'bar',style:'--col:var(--warn-fill)'},h('i',{style:'width:'+Math.min(100,wgoal?hw/wgoal*100:0)+'%'}))));
   var wk=appsThisWeek(cw);
@@ -1424,7 +1423,7 @@ function openExam(){
 function viewTests(){
   var out=[],due=testDue(),w,k;
   out.push(h('div',{class:'page-head'},h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),'Weekly tests'),
-    introP('tests','Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform. From 26 April the paper follows the roadmap: Python, JavaScript and Node questions and one sixty-minute build.')),
+    introP('tests','Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform. From 3 May the paper follows the roadmap: Python, JavaScript and Node questions and one sixty-minute build.')),
     h('div',{class:'tools'},[['Exponent peer practice','https://www.tryexponent.com/practice'],['DSA mocks','https://www.tryexponent.com/practice/data-structures-and-algorithms-mock-interviews'],['System design mocks','https://www.tryexponent.com/practice/system-design-mock-interviews']].map(function(l){return h('a',{class:'btn ghost sm',href:l[1],target:'_blank',rel:'noopener noreferrer'},l[0],icon('ext'));}))));
   var sum=0,cnt_=0,per={};
   for(w=1;w<=WEEKS;w++){var rec=state.tests.weeks['w'+w];if(rec&&rec.done){var sc=testScore(w);sum+=sc.got/sc.max;cnt_++;}

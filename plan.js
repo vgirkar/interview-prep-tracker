@@ -3,20 +3,27 @@
 // between the two markers below to build the morning and evening emails.
 
 /* ---------- plan ---------- */
-// Two phases on one calendar, 215 days from Wednesday 16 December 2026 to Sunday 18 July 2027. The plan is written in
-// Monday-to-Sunday weeks and starts SKIP days into its first week, so week 1 runs Wednesday to Sunday and the items written
-// for its Monday and Tuesday spread over the days it has; every later week is a full week and no later date moves.
-// Interview prep, days 0 to 126 (weeks 1 to 19): 18 weeks and a day to Wednesday 21 April, written for
+// Two phases on one calendar, 222 days from Wednesday 16 December 2026 to Sunday 25 July 2027. The plan is written in
+// Monday-to-Sunday weeks. It starts on a Wednesday (SKIP days into its first Monday week) and its first week is OFF days
+// longer than the rest, Wednesday 16 to Sunday 27 December: the items written for week 1 spread over those ten working
+// days, Sunday the 20th is free, and the first test falls on the 27th. Every later week is a full Monday-to-Sunday week.
+// Interview prep, days 0 to 133 (weeks 1 to 19): 19 weeks and a day to Wednesday 28 April, written for
 // six hours a day Monday to Friday, about five on Saturday, and nothing on Sunday but the weekly test. One item per slot
 // per day: design or LLD, an AI item, a data item, and a behavioural or applications slot. The last 45 minutes of Wednesday are
 // a code round, comprehension in even weeks and the AI debugging round in odd weeks. The A2Z problems run to the
 // end of week 16, spread over Monday to Saturday with a light Saturday and Sunday free (DSA_DAYS is the sheet's span);
 // weeks 17 and 18 revise and mock every track, the last three days are the final pass. Extras that do not fit a week are unscheduled and sit at the end of their track.
-// The full stack roadmap, days 131 to 214 (weeks 20 to 31), after a four-day break: Monday 26 April to Sunday 18 July.
+// The full stack roadmap, days 138 to 221 (weeks 20 to 31), after a four-day break: Monday 3 May to Sunday 25 July.
 // Items are written with a raw week; WMAP maps it to a plan week and is the identity now.
-var START=new Date(2026,11,16), SKIP=2, DAYS=217-SKIP, WEEKS=31, DSA_DAYS=112-SKIP, MS=86400000;
+var START=new Date(2026,11,16), SKIP=2, OFF=5, DAYS=217+OFF, WEEKS=31, DSA_DAYS=112+OFF, MS=86400000;
 var WMAP=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31];
-var PHASES=[{id:'prep',name:'Interview prep',short:'Prep',from:0,to:128-SKIP,w0:1,w1:19},{id:'stack',name:'Full stack roadmap',short:'Full stack',from:133-SKIP,to:216-SKIP,w0:20,w1:31}];
+var PHASES=[{id:'prep',name:'Interview prep',short:'Prep',from:0,to:128+OFF,w0:1,w1:19},{id:'stack',name:'Full stack roadmap',short:'Full stack',from:133+OFF,to:216+OFF,w0:20,w1:31}];
+// Weeks on the plan calendar: the first runs from day 0 to day 6+OFF, every later week is seven days from wStart(w), and a
+// week's last day is its test day. dow(d) is the weekday of plan day d, 0 = Monday.
+function wStart(w){return w<=1?0:(w-1)*7+OFF;}
+function wEnd(w){return w*7+OFF-1;}
+function weekOf(d){return d<7+OFF?1:Math.floor((d-OFF)/7)+1;}
+function dow(d){return (d+SKIP)%7;}
 function PHW(w){for(var i=0;i<PHASES.length;i++)if(w>=PHASES[i].w0&&w<=PHASES[i].w1)return PHASES[i];return null;}
 function I(id,t,w,day){var it={id:id,t:t,w:WMAP[w]};if(day!=null)it.day=day;return it;}
 function G(name,items){return {name:name,items:items};}
@@ -171,7 +178,7 @@ var TRACKS=[
  G('Build exercises',[I('ml90','Build: a cleaning script that turns a messy CSV into a tidy Parquet file with a data report',0),I('ml91','Build: a churn model in scikit-learn with a Pipeline, cross-validation and a metrics report',0),I('ml92','Build: an EDA notebook that answers five questions about a public dataset, with charts',0),I('ml93','Build: a FastAPI endpoint that serves a scikit-learn model with input validation and a test',0),I('sq90','Build: a star schema and ten analytical queries over a public dataset in DuckDB or Postgres, with EXPLAIN notes',0),I('ps90','Build: a PySpark job that cleans a few hundred megabytes of events into partitioned Parquet, with a broadcast join and a test',0)]),
  G('Revision',[I('ml95','Revision: ML concepts, one question per topic, aloud',17),I('ml96','Revision: NumPy, pandas and scikit-learn, with code',18),I('ml97','Final: ML and data rapid fire, twenty questions in twenty minutes',19),I('sq17','Revision: SQL, the classic queries and reading a plan, aloud',17,2),I('ps17','Revision: PySpark, shuffles, joins and the tuning stories, aloud',17,4),I('sq18','Mock: a data round, three SQL problems and one Spark design question in forty-five minutes',18,2),I('ps18','Revision: SQL and Spark weak spots, from the review page',18,4),I('sq19','Final: SQL and Spark rapid fire, twenty questions in twenty minutes',19,2)])
 ]},
-{id:'py',name:'Python full stack',phase:'stack',intro:'The Python full stack roadmap, from 26 April: the language in depth, then Django and FastAPI, the data layer, a front end that talks to them, and shipping it with Docker and CI. Three hours a day, Monday to Saturday, with a capstone you can show.',groups:[
+{id:'py',name:'Python full stack',phase:'stack',intro:'The Python full stack roadmap, from 3 May: the language in depth, then Django and FastAPI, the data layer, a front end that talks to them, and shipping it with Docker and CI. Three hours a day, Monday to Saturday, with a capstone you can show.',groups:[
  G('Python in depth',[I('y01','Modern Python: type hints, dataclasses, Protocol, pattern matching',20),I('y02','Iterators, generators and context managers',20),I('y03','Async Python: asyncio, tasks, async generators, when threads instead',20),I('y04','Packaging and tooling: uv, pyproject, ruff, pytest, pre-commit',20),I('y05','Logging, configuration and secrets done properly',20)]),
  G('Web foundations',[I('y10','HTTP from the wire up: methods, status codes, headers, caching, cookies',21),I('y11','REST API design: resources, versioning, pagination, errors, idempotency',21),I('y12','Authentication: sessions, JWT, OAuth2 and where each belongs',21),I('y13','HTML, CSS and the DOM: enough to build a page without a framework',21)]),
  G('Django',[I('y20','Project and app layout, settings, URLs, views, templates',22),I('y21','Models, migrations and the ORM: queries, select_related, annotations',22),I('y22','Django admin, forms and class-based views',22),I('y23','Django REST Framework: serializers, viewsets, routers, permissions',23),I('y24','Auth in Django: users, groups, permissions, token and session auth',23),I('y25','Celery and Redis: background jobs, retries, beat schedules',23),I('y26','Testing Django: pytest-django, factories, API tests',23)]),
@@ -265,37 +272,25 @@ TRACKS.forEach(function(t){t.groups.forEach(function(g){
 // AI rounds and the behavioural slot on weekdays, cloud on Saturday first and then Wednesday, and nothing on Sunday but the
 // weekly test. An item can also name its own weekday as the fourth argument of I: SQL on Wednesday, PySpark on Friday.
 // Sheet problems spread over Monday to Saturday in a 3:3:3:3:3:1 ratio: three hours a day in the week, an hour on Saturday.
-// The plan starts SKIP days into week 1, so that week's items spread over the days it has: their usual weekdays where those
-// exist, then the nearest free weekdays, so a short week keeps its shape as far as it can.
-var DSAW=[3,3,3,3,3,1];
+// The long first week has two of each weekday: its items spread over all of them in date order.
+var DSAW=[3,3,3,3,3,1,0];
 var DAYSETS={'system-design':[1,3],'lld':[0,2,4],'behavioural':[0,1,3,4],'ai':[0,1,2,3,4],'cloud':[5,2],'py':[0,1,2,3,4,5],'js':[0,1,2,3,4,5],'node':[0,1,2,3,4,5],'ml':[0,1,3]};
+// The plan days of week w whose weekday is in set: in the set's own order for a normal week, in date order for week 1.
+function weekDays(w,set){var a=wStart(w),b=wEnd(w),out=[],i,d;if(w>1){for(i=0;i<set.length;i++)out.push(a+set[i]);return out;}for(d=a;d<=b;d++)if(set.indexOf(dow(d))>=0)out.push(d);return out;}
 TRACKS.forEach(function(t){
-  var byWeek={},used={};
+  var byWeek={};
   t.groups.forEach(function(g){g.items.forEach(function(it){
-    var base=(it.w-1)*7-SKIP;
-    if(g.name.indexOf('Machine coding')===0){it.d0=it.d=Math.max(0,base+5);return;}
-    if(g.name==='Mock interviews'){it.d0=it.d=Math.max(0,base+5);return;}
-    if(g.name==='Code comprehension'){it.d0=it.d=Math.max(0,base+2);return;}
-    if(g.name.indexOf('Live assignment')===0){it.d0=it.d=Math.max(0,base+5);return;}
     if(!it.w)return;
-    if(it.day!=null&&base+it.day>=0){it.d0=it.d=base+it.day;(used[it.w]=used[it.w]||{})[it.day]=1;return;}
-    if(t.id==='dsa'&&!it.p){it.d0=Math.max(0,base);it.d=Math.max(0,base+5);return;}
-    if(/capstone/i.test(g.name)){it.d0=Math.max(0,base);it.d=Math.max(0,base+5);return;}
+    var fixed=g.name.indexOf('Machine coding')===0||g.name==='Mock interviews'||g.name.indexOf('Live assignment')===0?5:g.name==='Code comprehension'?2:it.day!=null?it.day:-1;
+    if(fixed>=0){it.d0=it.d=weekDays(it.w,[fixed])[0];return;}
+    if((t.id==='dsa'&&!it.p)||/capstone/i.test(g.name)){var sats=weekDays(it.w,[5]);it.d0=wStart(it.w);it.d=sats[sats.length-1];return;}
     (byWeek[it.w]=byWeek[it.w]||[]).push(it);
   });});
   Object.keys(byWeek).forEach(function(w){
-    var list=byWeek[w],n=list.length,base=(w-1)*7-SKIP,set=DAYSETS[t.id];
-    if(set){var orig=set,x;set=set.filter(function(d){return base+d>=0;});
-      if(set.length<orig.length&&set.length<n){var taken=used[w]||{},cand=[];
-        for(x=0;x<6;x++)if(base+x>=0&&set.indexOf(x)<0&&!taken[x])cand.push(x);
-        for(x=0;x<6;x++)if(base+x>=0&&set.indexOf(x)<0&&taken[x])cand.push(x);
-        while(set.length<n&&cand.length)set.push(cand.shift());
-        set.sort(function(a,b){return a-b;});}}
-    var wts=DSAW.map(function(x,d){return base+d>=0?x:0;}),tot=wts.reduce(function(a,b){return a+b;},0);
-    list.forEach(function(it,k){
-      if(set){it.d0=it.d=base+set[Math.floor(k*set.length/n)];}
-      else{var pos=k*tot/n,acc=0,dd=0;while(dd<5&&pos>=acc+wts[dd]-1e-9){acc+=wts[dd];dd++;}it.d0=it.d=Math.max(0,base+dd);}
-    });
+    var list=byWeek[w],n=list.length,set=DAYSETS[t.id];
+    if(set){var cand=weekDays(Number(w),set);list.forEach(function(it,k){it.d0=it.d=cand[Math.floor(k*cand.length/n)];});return;}
+    var days=[],wts=[],tot=0,d;for(d=wStart(Number(w));d<=wEnd(Number(w));d++)if(DSAW[dow(d)]>0){days.push(d);wts.push(DSAW[dow(d)]);tot+=DSAW[dow(d)];}
+    list.forEach(function(it,k){var pos=k*tot/n,acc=0,i=0;while(i<days.length-1&&pos>=acc+wts[i]-1e-9){acc+=wts[i];i++;}it.d0=it.d=days[i];});
   });
 });
 // A phase's last week can be short: anything that would land after the phase ends lands on its last day instead.
