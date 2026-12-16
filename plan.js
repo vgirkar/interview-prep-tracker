@@ -3,19 +3,19 @@
 // between the two markers below to build the morning and evening emails.
 
 /* ---------- plan ---------- */
-// Two phases on one calendar, 222 days from Wednesday 16 December 2026 to Sunday 25 July 2027. The plan is written in
-// Monday-to-Sunday weeks. It starts on a Wednesday (SKIP days into its first Monday week) and its first week is OFF days
-// longer than the rest, Wednesday 16 to Sunday 27 December: the items written for week 1 spread over those ten working
-// days, Sunday the 20th is free, and the first test falls on the 27th. Every later week is a full Monday-to-Sunday week.
-// Interview prep, days 0 to 133 (weeks 1 to 19): 19 weeks and a day to Wednesday 28 April, written for
+// Two phases on one calendar, 224 days from Monday 21 December 2026 to Sunday 1 August 2027. The plan is written in
+// Monday-to-Sunday weeks. It starts SKIP days into its first week (0: a Monday) and its first week is OFF days longer
+// than the rest, Monday 21 December to Sunday 3 January: the items written for week 1 spread over those twelve working
+// days, Sunday the 27th is free, and the first test falls on 3 January. Every later week is a full Monday-to-Sunday week.
+// Interview prep, days 0 to 135 (weeks 1 to 19): 19 weeks and a day to Wednesday 5 May, written for
 // six hours a day Monday to Friday, about five on Saturday, and nothing on Sunday but the weekly test. One item per slot
 // per day: design or LLD, an AI item, a data item, and a behavioural or applications slot. The last 45 minutes of Wednesday are
 // a code round, comprehension in even weeks and the AI debugging round in odd weeks. The A2Z problems run to the
 // end of week 16, spread over Monday to Saturday with a light Saturday and Sunday free (DSA_DAYS is the sheet's span);
 // weeks 17 and 18 revise and mock every track, the last three days are the final pass. Extras that do not fit a week are unscheduled and sit at the end of their track.
-// The full stack roadmap, days 138 to 221 (weeks 20 to 31), after a four-day break: Monday 3 May to Sunday 25 July.
+// The full stack roadmap, days 140 to 223 (weeks 20 to 31), after a four-day break: Monday 10 May to Sunday 1 August.
 // Items are written with a raw week; WMAP maps it to a plan week and is the identity now.
-var START=new Date(2026,11,16), SKIP=2, OFF=5, DAYS=217+OFF, WEEKS=31, DSA_DAYS=112+OFF, MS=86400000;
+var START=new Date(2026,11,21), SKIP=0, OFF=7, DAYS=217+OFF, WEEKS=31, DSA_DAYS=112+OFF, MS=86400000;
 var WMAP=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31];
 var PHASES=[{id:'prep',name:'Interview prep',short:'Prep',from:0,to:128+OFF,w0:1,w1:19},{id:'stack',name:'Full stack roadmap',short:'Full stack',from:133+OFF,to:216+OFF,w0:20,w1:31}];
 // Weeks on the plan calendar: the first runs from day 0 to day 6+OFF, every later week is seven days from wStart(w), and a
@@ -163,7 +163,7 @@ var TRACKS=[
  G('Your own deployments',[I('k40','The EC2 fleet: sizing, memory limits, restarts, backups',10),I('k41','The serverless finance pipeline: Lambda limits and deploys',11),I('k42','The marketplace agent on GKE: one pod, four containers',12),I('k43','Alerting, IAM, secrets, costs and EU residency, across everything',13),I('k44','Your deployment stories, retold in two minutes each',15)]),
  G('Practice',[I('k50','Revision: Docker and Kubernetes, answered aloud',16),I('k51','Revision: AWS and GCP, answered aloud',17),I('k52','Cloud mock interview',18),I('k53','Final: service map and stories, aloud',19)])
 ]},
-{id:'ml',name:'ML and data stack',intro:'Classic machine learning and the Python data stack, which every AI engineer interview still asks about, plus the SQL and PySpark that data rounds test. Forty-five minutes a day from 16 December: NumPy, pandas, the concepts behind the models, scikit-learn and PyTorch on Monday, Tuesday and Thursday, SQL every Wednesday and PySpark every Friday.',groups:[
+{id:'ml',name:'ML and data stack',intro:'Classic machine learning and the Python data stack, which every AI engineer interview still asks about, plus the SQL and PySpark that data rounds test. Forty-five minutes a day from 21 December: NumPy, pandas, the concepts behind the models, scikit-learn and PyTorch on Monday, Tuesday and Thursday, SQL every Wednesday and PySpark every Friday.',groups:[
  G('NumPy',[I('ml01','Arrays, dtypes, shape and strides: why NumPy is fast and when it is not',1),I('ml02','Indexing, slicing, boolean masks and fancy indexing: views versus copies',1),I('ml03','Broadcasting and vectorisation: replace the loop',1),I('ml04','Linear algebra, einsum, the random Generator API and floating point traps',2)]),
  G('pandas',[I('ml10','Series and DataFrame: the index, dtypes, loc and iloc',2),I('ml11','Loading data: CSV, Parquet, SQL and JSON, and the dtype decisions',2),I('ml12','Cleaning: missing values, duplicates, strings, categoricals and dates',3),I('ml13','Reshaping: groupby, agg, transform, pivot, melt, merge and join',3),I('ml14','Time series: DatetimeIndex, resample, rolling windows, time zones',3),I('ml15','Performance: vectorised ops, avoiding apply, chunking, Arrow-backed dtypes, and when to reach for Polars',4)]),
  G('Visualisation',[I('ml20','Matplotlib and Seaborn: the Axes API, distributions, relationships, saving a figure',4),I('ml21','Charts that answer a question: choosing the form and labelling honestly',4)]),
@@ -178,7 +178,7 @@ var TRACKS=[
  G('Build exercises',[I('ml90','Build: a cleaning script that turns a messy CSV into a tidy Parquet file with a data report',0),I('ml91','Build: a churn model in scikit-learn with a Pipeline, cross-validation and a metrics report',0),I('ml92','Build: an EDA notebook that answers five questions about a public dataset, with charts',0),I('ml93','Build: a FastAPI endpoint that serves a scikit-learn model with input validation and a test',0),I('sq90','Build: a star schema and ten analytical queries over a public dataset in DuckDB or Postgres, with EXPLAIN notes',0),I('ps90','Build: a PySpark job that cleans a few hundred megabytes of events into partitioned Parquet, with a broadcast join and a test',0)]),
  G('Revision',[I('ml95','Revision: ML concepts, one question per topic, aloud',17),I('ml96','Revision: NumPy, pandas and scikit-learn, with code',18),I('ml97','Final: ML and data rapid fire, twenty questions in twenty minutes',19),I('sq17','Revision: SQL, the classic queries and reading a plan, aloud',17,2),I('ps17','Revision: PySpark, shuffles, joins and the tuning stories, aloud',17,4),I('sq18','Mock: a data round, three SQL problems and one Spark design question in forty-five minutes',18,2),I('ps18','Revision: SQL and Spark weak spots, from the review page',18,4),I('sq19','Final: SQL and Spark rapid fire, twenty questions in twenty minutes',19,2)])
 ]},
-{id:'py',name:'Python full stack',phase:'stack',intro:'The Python full stack roadmap, from 3 May: the language in depth, then Django and FastAPI, the data layer, a front end that talks to them, and shipping it with Docker and CI. Three hours a day, Monday to Saturday, with a capstone you can show.',groups:[
+{id:'py',name:'Python full stack',phase:'stack',intro:'The Python full stack roadmap, from 10 May: the language in depth, then Django and FastAPI, the data layer, a front end that talks to them, and shipping it with Docker and CI. Three hours a day, Monday to Saturday, with a capstone you can show.',groups:[
  G('Python in depth',[I('y01','Modern Python: type hints, dataclasses, Protocol, pattern matching',20),I('y02','Iterators, generators and context managers',20),I('y03','Async Python: asyncio, tasks, async generators, when threads instead',20),I('y04','Packaging and tooling: uv, pyproject, ruff, pytest, pre-commit',20),I('y05','Logging, configuration and secrets done properly',20)]),
  G('Web foundations',[I('y10','HTTP from the wire up: methods, status codes, headers, caching, cookies',21),I('y11','REST API design: resources, versioning, pagination, errors, idempotency',21),I('y12','Authentication: sessions, JWT, OAuth2 and where each belongs',21),I('y13','HTML, CSS and the DOM: enough to build a page without a framework',21)]),
  G('Django',[I('y20','Project and app layout, settings, URLs, views, templates',22),I('y21','Models, migrations and the ORM: queries, select_related, annotations',22),I('y22','Django admin, forms and class-based views',22),I('y23','Django REST Framework: serializers, viewsets, routers, permissions',23),I('y24','Auth in Django: users, groups, permissions, token and session auth',23),I('y25','Celery and Redis: background jobs, retries, beat schedules',23),I('y26','Testing Django: pytest-django, factories, API tests',23)]),

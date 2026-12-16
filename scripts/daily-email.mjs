@@ -43,7 +43,7 @@ const dayText = (day) => { const p = phaseOf(day); return p ? `${p.short} day ${
 const weekText = (day) => { const p = phaseOf(day), w = weekOf(day); return p ? `${p.short} week ${w - p.w0 + 1} of ${p.w1 - p.w0 + 1}` : 'A break between the two phases'; };
 const DEFAULT_HOURS = ctx.out.HOURS_DAY;
 const DEFAULT_START = isoOf(ctx.out.START.getFullYear(), ctx.out.START.getMonth() + 1, ctx.out.START.getDate());
-const OLD_STARTS = ['2026-12-05', '2026-12-07', '2026-12-14']; // earlier defaults: a profile still holding one follows the current default, as the site does
+const OLD_STARTS = ['2026-12-05', '2026-12-07', '2026-12-14', '2026-12-16']; // earlier defaults: a profile still holding one follows the current default, as the site does
 
 /* ---------- dates: calendar days since the start, plan days into the plan, rest days in between ---------- */
 function isoOf(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }

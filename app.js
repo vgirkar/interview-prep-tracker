@@ -54,7 +54,7 @@ function phasesText(){return PHASES.map(function(p,i){return (i?'then the ':'')+
 var LS='prep-tracker-v1';
 var DEFAULT_START=dkey(START),DEFAULT_HOURS=HOURS_DAY;
 // Earlier default start dates. A saved profile that still holds one of these never had a custom start, so it follows the current default.
-var OLD_STARTS=['2026-12-05','2026-12-07','2026-12-14'];
+var OLD_STARTS=['2026-12-05','2026-12-07','2026-12-14','2026-12-16'];
 var state={checks:{done:{},revise:{},notes:{},links:{},time:{},shaky:{}},log:{days:{},total:474,badges:{},pauses:[],drills:{sessions:0,asked:0,ok:0},reviews:{ok:0,shaky:0}},apps:{list:[]},custom:{items:[]},tests:{weeks:{}},profile:{start:DEFAULT_START,hours:DEFAULT_HOURS,name:'',email:''},mail:{email:'',tz:'',morning:false,evening:false,sent:{}}};
 var DOCS=['checks','log','apps','custom','tests','profile','mail'];
 function clone(x){return JSON.parse(JSON.stringify(x));}
@@ -74,7 +74,7 @@ function norm(name,d){
 }
 function applyProfile(){
   var p=state.profile,m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.start);
-  START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,16);
+  START=m?new Date(Number(m[1]),Number(m[2])-1,Number(m[3])):new Date(2026,11,21);
   HOURS_DAY=p.hours||DEFAULT_HOURS;
   DAY_DSA=Math.max(1,Math.round(4*HOURS_DAY/DEFAULT_HOURS));
   DAY_ITEMS=Math.max(1,Math.round(3*HOURS_DAY/DEFAULT_HOURS));
@@ -1423,7 +1423,7 @@ function openExam(){
 function viewTests(){
   var out=[],due=testDue(),w,k;
   out.push(h('div',{class:'page-head'},h('div',null,h('h1',{style:'display:flex;align-items:center;gap:.6rem'},h('span',{class:'tic',style:'--col:'+tcol('weekly-test')},icon('clipboard')),'Weekly tests'),
-    introP('tests','Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform. From 3 May the paper follows the roadmap: Python, JavaScript and Node questions and one sixty-minute build.')),
+    introP('tests','Every Sunday, a fresh paper from the week you just finished: three problems, one design question, one build, and a few AI, cloud and behavioural questions, each on its own clock. Closed book, scored honestly. Take it question by question, or run the part timers yourself. From February, each week adds one live mock on a platform. From 10 May the paper follows the roadmap: Python, JavaScript and Node questions and one sixty-minute build.')),
     h('div',{class:'tools'},[['Exponent peer practice','https://www.tryexponent.com/practice'],['DSA mocks','https://www.tryexponent.com/practice/data-structures-and-algorithms-mock-interviews'],['System design mocks','https://www.tryexponent.com/practice/system-design-mock-interviews']].map(function(l){return h('a',{class:'btn ghost sm',href:l[1],target:'_blank',rel:'noopener noreferrer'},l[0],icon('ext'));}))));
   var sum=0,cnt_=0,per={};
   for(w=1;w<=WEEKS;w++){var rec=state.tests.weeks['w'+w];if(rec&&rec.done){var sc=testScore(w);sum+=sc.got/sc.max;cnt_++;}
