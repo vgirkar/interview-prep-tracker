@@ -272,8 +272,10 @@ TRACKS.forEach(function(t){t.groups.forEach(function(g){
 // AI rounds and the behavioural slot on weekdays, cloud on Saturday first and then Wednesday, and nothing on Sunday but the
 // weekly test. An item can also name its own weekday as the fourth argument of I: SQL on Wednesday, PySpark on Friday.
 // Sheet problems spread over Monday to Saturday in a 3:3:3:3:3:1 ratio: three hours a day in the week, an hour on Saturday.
-// The long first week has two of each weekday: its items spread over all of them in date order.
-var DSAW=[3,3,3,3,3,1,0];
+// The long first week has two of each weekday: its items spread over all of them in date order, and each item takes the
+// lightest day of its share of the week (W1LOAD counts the items already placed on each day), so no day of the first
+// week is piled up while another holds only problems.
+var DSAW=[3,3,3,3,3,1,0],W1LOAD={};
 var DAYSETS={'system-design':[1,3],'lld':[0,2,4],'behavioural':[0,1,3,4],'ai':[0,1,2,3,4],'cloud':[5,2],'py':[0,1,2,3,4,5],'js':[0,1,2,3,4,5],'node':[0,1,2,3,4,5],'ml':[0,1,3]};
 // The plan days of week w whose weekday is in set: in the set's own order for a normal week, in date order for week 1.
 function weekDays(w,set){var a=wStart(w),b=wEnd(w),out=[],i,d;if(w>1){for(i=0;i<set.length;i++)out.push(a+set[i]);return out;}for(d=a;d<=b;d++)if(set.indexOf(dow(d))>=0)out.push(d);return out;}
@@ -282,13 +284,13 @@ TRACKS.forEach(function(t){
   t.groups.forEach(function(g){g.items.forEach(function(it){
     if(!it.w)return;
     var fixed=g.name.indexOf('Machine coding')===0||g.name==='Mock interviews'||g.name.indexOf('Live assignment')===0?5:g.name==='Code comprehension'?2:it.day!=null?it.day:-1;
-    if(fixed>=0){it.d0=it.d=weekDays(it.w,[fixed])[0];return;}
+    if(fixed>=0){it.d0=it.d=weekDays(it.w,[fixed])[0];W1LOAD[it.d0]=(W1LOAD[it.d0]||0)+1;return;}
     if((t.id==='dsa'&&!it.p)||/capstone/i.test(g.name)){var sats=weekDays(it.w,[5]);it.d0=wStart(it.w);it.d=sats[sats.length-1];return;}
     (byWeek[it.w]=byWeek[it.w]||[]).push(it);
   });});
   Object.keys(byWeek).forEach(function(w){
     var list=byWeek[w],n=list.length,set=DAYSETS[t.id];
-    if(set){var cand=weekDays(Number(w),set);list.forEach(function(it,k){it.d0=it.d=cand[Math.floor(k*cand.length/n)];});return;}
+    if(set){var cand=weekDays(Number(w),set);list.forEach(function(it,k){var lo=Math.floor(k*cand.length/n),hi=Math.max(lo,Math.floor((k+1)*cand.length/n)-1),best=lo,j;if(Number(w)===1)for(j=lo+1;j<=hi;j++)if((W1LOAD[cand[j]]||0)<(W1LOAD[cand[best]]||0))best=j;it.d0=it.d=cand[best];W1LOAD[cand[best]]=(W1LOAD[cand[best]]||0)+1;});return;}
     var days=[],wts=[],tot=0,d;for(d=wStart(Number(w));d<=wEnd(Number(w));d++)if(DSAW[dow(d)]>0){days.push(d);wts.push(DSAW[dow(d)]);tot+=DSAW[dow(d)];}
     list.forEach(function(it,k){var pos=k*tot/n,acc=0,i=0;while(i<days.length-1&&pos>=acc+wts[i]-1e-9){acc+=wts[i];i++;}it.d0=it.d=days[i];});
   });
