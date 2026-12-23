@@ -35,7 +35,7 @@ Open `index.html`, or deploy the folder to any static host. There is no build st
 - Install: on a phone or desktop, the browser’s install option (or Share, then Add to Home Screen on iPhone) puts it on the home screen, full screen and offline.
 - Settings: plan start date and hours a day per person, theme (dark with an orange accent by default; light, or follow the system), backups, sign in and out, daily emails. The plan is written for six hours a day; fewer hours stretch it over more days and more hours shorten it, and every date, goal and email follows.
 - Rest days: if a day is not possible, press Rest day on it (or "Can’t practise today" at the top of Today). Nothing is planned for that day, everything after it moves one day later, and the plan ends a day later. Undo it the same way. With accounts set up, the daily emails come from each person's own plan, rest days included.
-- Press Ctrl K or Cmd K anywhere to jump to a section, search items or run an action such as logging a problem or starting a focus session.
+- Press Ctrl K or Cmd K anywhere to jump to a section, search items or run an action such as logging a problem or starting a focus session. 
 
 ## Sources
 
