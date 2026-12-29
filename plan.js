@@ -1,4 +1,4 @@
-0// Plan data for the interview prep tracker. This file is the single source of truth:
+// Plan data for the interview prep tracker. This file is the single source of truth:
 // index.html loads it before app.js, and scripts/daily-email.mjs reads the section
 // between the two markers below to build the morning and evening emails.
 
